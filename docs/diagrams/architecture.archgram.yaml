@@ -1,0 +1,58 @@
+archgram: 1
+title: site_barber
+description: >-
+  O visitante abre o site servido pelas funções da Vercel, que leem a
+  configuração no Supabase; ao clicar no WhatsApp, o site reserva uma senha
+  de atendimento, envia o clique para o webhook configurado e só então abre
+  o WhatsApp. O administrador edita a configuração pelo painel, que grava
+  no Supabase.
+direction: right
+nodes:
+  - { id: visitante, kind: browser, label: Visitante, note: index.html, source: ../../index.html }
+  - { id: admin, kind: browser, label: Administrador, note: admin.html, source: ../../admin.html }
+  - id: leitura
+    kind: service
+    label: Página e SEO
+    note: page, get-config, sitemap, robots
+    tech: vercel
+    frame: vercel
+    source: [../../api/page.js, ../../api/get-config.js, ../../api/sitemap.js, ../../api/robots.js]
+  - { id: places, kind: service, label: places.js, note: avaliações do Google, tech: vercel, frame: vercel, source: ../../api/places.js }
+  - { id: senha, kind: service, label: create-attendance-password, note: gera a senha, tech: vercel, frame: vercel, source: ../../api/create-attendance-password.js }
+  - { id: track, kind: service, label: track-whatsapp, note: registra o clique, tech: vercel, frame: vercel, source: ../../api/track-whatsapp.js }
+  - id: painel
+    kind: service
+    label: API do painel
+    note: login, save-config, upload, robots
+    tech: vercel
+    frame: vercel
+    source: [../../api/admin-login.js, ../../api/save-config.js, ../../api/upload-social-image.js, ../../api/validate-robots.js, ../../lib/admin-auth.js]
+  - { id: config, kind: database, label: configuracoes, note: todo o conteúdo do site, tech: supabase, frame: supabase, source: "../../api/save-config.js#rest/v1/configuracoes`" }
+  - { id: senhas, kind: database, label: attendance_passwords, note: uma linha por clique, tech: supabase, frame: supabase, source: ../../supabase_attendance_passwords.sql }
+  - { id: imagens, kind: storage, label: imagem social, note: bucket do Storage, tech: supabase, frame: supabase, source: ../../lib/social-image-storage.js }
+  - { id: google, kind: service, label: Google Places, tech: googlemaps, variant: external, source: "../../api/places.js#maps.googleapis.com/maps/api/place/details" }
+  - { id: webhook, kind: service, label: Webhook, note: URL definida no painel, variant: external, source: "../../api/track-whatsapp.js#config.integrations.webhook_url" }
+  - { id: whatsapp, kind: service, label: WhatsApp, tech: whatsapp, variant: external, source: "../../index.html#https://wa.me/" }
+frames:
+  - { id: vercel, label: Funções na Vercel (/api) }
+  - { id: supabase, label: Supabase }
+edges:
+  - { from: visitante, to: leitura, label: abre o site, source: "../../index.html#fetch('/api/get-config')" }
+  - { from: leitura, to: config, label: lê, source: "../../lib/supabase-config.js#rest/v1/configuracoes?id=eq." }
+  - { from: visitante, to: places, label: avaliações, source: "../../index.html#fetch('/api/places'" }
+  - { from: places, to: google, source: "../../api/places.js#const response = await fetch(url);" }
+  - { from: visitante, to: senha, label: 1 reserva, source: "../../index.html#fetch('/api/create-attendance-password'" }
+  - { from: senha, to: senhas, label: insere, source: "../../api/create-attendance-password.js#rest/v1/attendance_passwords`, {" }
+  - { from: visitante, to: track, label: 2 rastreia, source: "../../index.html#fetch('/api/track-whatsapp'" }
+  - { from: track, to: config, label: lê webhook, source: "../../api/track-whatsapp.js#const configResponse = await fetch(" }
+  - { from: track, to: senhas, label: atualiza status, source: "../../api/track-whatsapp.js#status: 'tracking_received'" }
+  - { from: track, to: webhook, label: envia clique, source: "../../api/track-whatsapp.js#const webhookResponse = await fetch(webhookUrl" }
+  - { from: visitante, to: whatsapp, label: 3 abre conversa, source: "../../index.html#window.location.href = finalWhatsappUrl;" }
+  - { from: admin, to: painel, label: login e salvar, source: "../../admin.html#fetch('/api/save-config'" }
+  - { from: painel, to: config, label: grava, source: "../../api/save-config.js#'Prefer': 'resolution=merge-duplicates'" }
+  - { from: painel, to: imagens, label: envia imagem, source: "../../api/upload-social-image.js#const uploadResponse = await fetch(" }
+flows:
+  - { name: 1 reserva a senha, steps: [visitante, senha, senhas] }
+  - { name: 2 rastreia o clique, steps: [visitante, track, [senhas, webhook]] }
+  - { name: 3 abre o WhatsApp, steps: [visitante, whatsapp] }
+  - { name: painel salva, steps: [admin, painel, [config, imagens]] }
