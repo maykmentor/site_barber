@@ -1,20 +1,71 @@
 {
+  "regions": ["gru1"],
   "cleanUrls": true,
   "functions": {
     "api/page.js": {
-      "includeFiles": "index.html"
+      "includeFiles": "{index,privacidade}.html"
     }
   },
   "routes": [
     {
-      "src": "^/index(?:\\.html)?$",
+      "src": "^/(.*)$",
       "headers": {
-        "Location": "/"
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "X-Frame-Options": "SAMEORIGIN"
       },
-      "status": 308
+      "continue": true
+    },
+    {
+      "src": "^/assets/(.*)$",
+      "has": [{ "type": "query", "key": "v" }],
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/assets/(?:fonts|images)/(.*)$",
+      "missing": [{ "type": "query", "key": "v" }],
+      "headers": {
+        "Cache-Control": "public, max-age=2592000"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/assets/(?!fonts/|images/)(.*)$",
+      "missing": [{ "type": "query", "key": "v" }],
+      "headers": {
+        "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/admin(?:\\.html)?/?$",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "no-store"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/(?:api/_lib|tests|docs|scripts|node_modules|\\.maestri|\\.git|\\.vercel)(?:/.*)?$",
+      "status": 404
+    },
+    {
+      "src": "^/.*\\.(?:md|sql)$",
+      "status": 404
+    },
+    {
+      "src": "^/(?:package(?:-lock)?\\.json|vercel\\.json|tailwind\\.config\\.js|token[^/]*|[^/]*_temp\\.js|\\.env[^/]*|\\.gitignore|\\.vercelignore)$",
+      "status": 404
     },
     {
       "src": "^/layout(?:\\.html)?$",
+      "status": 404
+    },
+    {
+      "src": "^/index(?:\\.html)?$",
       "headers": {
         "Location": "/"
       },
@@ -25,6 +76,10 @@
       "dest": "/api/page"
     },
     {
+      "src": "^/privacidade(?:\\.html)?/?$",
+      "dest": "/api/page?view=privacidade"
+    },
+    {
       "src": "^/robots\\.txt$",
       "dest": "/api/robots"
     },
@@ -33,8 +88,16 @@
       "dest": "/api/sitemap"
     },
     {
-      "src": "^/admin$",
+      "src": "^/admin/?$",
       "dest": "/admin.html"
+    },
+    {
+      "src": "^/api/admin-config/?$",
+      "dest": "/api/get-config?view=admin"
+    },
+    {
+      "src": "^/api/upload-image/?$",
+      "dest": "/api/upload-social-image?kind=content"
     },
     {
       "handle": "filesystem"

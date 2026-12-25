@@ -1,5 +1,5 @@
-const { loadRemoteConfig } = require('../lib/supabase-config');
-const { deriveSeo, escapeXml } = require('../lib/seo');
+const { loadRemoteConfig } = require('./_lib/supabase-config');
+const { deriveSeo, escapeXml } = require('./_lib/seo');
 
 function getOrigin(req) {
     const host = req.headers?.['x-forwarded-host'] || req.headers?.host || 'localhost:3000';

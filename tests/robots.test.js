@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { afterEach, test } = require('node:test');
 
+const { createAdminSession } = require('../api/_lib/admin-auth');
 const {
     DEFAULT_ROBOTS_TXT,
     MAX_ROBOTS_BYTES,
@@ -8,7 +9,7 @@ const {
     inspectRobotsText,
     isSiteBlocked,
     resolveRobotsText
-} = require('../lib/robots');
+} = require('../api/_lib/robots');
 const robotsHandler = require('../api/robots');
 const validateRobotsHandler = require('../api/validate-robots');
 const saveConfigHandler = require('../api/save-config');
@@ -43,6 +44,13 @@ function createResponse() {
             return this;
         }
     };
+}
+
+// O validador exige sessão: cada chamada leva um token assinado com segredos de teste.
+function validatorRequest(body, headers = SAME_ORIGIN_HEADERS) {
+    process.env.ADMIN_PASSWORD_HASH = 'a'.repeat(64);
+    process.env.ADMIN_SESSION_SECRET = 'segredo-de-teste';
+    return { method: 'POST', headers: { ...headers, authorization: `Bearer ${createAdminSession()}` }, body };
 }
 
 test('configuração padrão é válida e formatada com quebra final', () => {
@@ -224,15 +232,11 @@ test('validador testa wildcard, precedência e linha aplicada', async () => {
         'Allow: /privado/publico/'
     ].join('\n');
 
-    await validateRobotsHandler({
-        method: 'POST',
-        headers: SAME_ORIGIN_HEADERS,
-        body: {
-            content,
-            userAgent: 'Googlebot',
-            url: 'https://example.com/privado/publico/pagina'
-        }
-    }, res);
+    await validateRobotsHandler(validatorRequest({
+        content,
+        userAgent: 'Googlebot',
+        url: 'https://example.com/privado/publico/pagina'
+    }), res);
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.success, true);
@@ -244,15 +248,11 @@ test('validador testa wildcard, precedência e linha aplicada', async () => {
 test('validador bloqueia URL coberta por Disallow', async () => {
     const res = createResponse();
 
-    await validateRobotsHandler({
-        method: 'POST',
-        headers: SAME_ORIGIN_HEADERS,
-        body: {
-            content: 'User-agent: *\nDisallow: /admin',
-            userAgent: 'Googlebot',
-            url: 'https://example.com/admin/configuracoes'
-        }
-    }, res);
+    await validateRobotsHandler(validatorRequest({
+        content: 'User-agent: *\nDisallow: /admin',
+        userAgent: 'Googlebot',
+        url: 'https://example.com/admin/configuracoes'
+    }), res);
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.allowed, false);
@@ -268,11 +268,7 @@ test('validador preserva grupos conforme o parser do Google', async () => {
         'Disallow: /'
     ].join('\n');
 
-    await validateRobotsHandler({
-        method: 'POST',
-        headers: SAME_ORIGIN_HEADERS,
-        body: { content, userAgent: 'BarBot', url: 'https://example.com/qualquer-rota' }
-    }, res);
+    await validateRobotsHandler(validatorRequest({ content, userAgent: 'BarBot', url: 'https://example.com/qualquer-rota' }), res);
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.allowed, false);
@@ -282,15 +278,11 @@ test('validador preserva grupos conforme o parser do Google', async () => {
 test('validador sempre permite buscar o próprio robots.txt', async () => {
     const res = createResponse();
 
-    await validateRobotsHandler({
-        method: 'POST',
-        headers: SAME_ORIGIN_HEADERS,
-        body: {
-            content: 'User-agent: *\nDisallow: /',
-            userAgent: 'Googlebot',
-            url: 'https://example.com/robots.txt'
-        }
-    }, res);
+    await validateRobotsHandler(validatorRequest({
+        content: 'User-agent: *\nDisallow: /',
+        userAgent: 'Googlebot',
+        url: 'https://example.com/robots.txt'
+    }), res);
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.allowed, true);
@@ -300,15 +292,11 @@ test('validador sempre permite buscar o próprio robots.txt', async () => {
 test('validador mantém a semântica de percent-encoding do parser do Google', async () => {
     const res = createResponse();
 
-    await validateRobotsHandler({
-        method: 'POST',
-        headers: SAME_ORIGIN_HEADERS,
-        body: {
-            content: 'User-agent: Googlebot\nDisallow: /\nAllow: /foo/bar/%62%61%7A',
-            userAgent: 'Googlebot',
-            url: 'https://example.com/foo/bar/%62%61%7A'
-        }
-    }, res);
+    await validateRobotsHandler(validatorRequest({
+        content: 'User-agent: Googlebot\nDisallow: /\nAllow: /foo/bar/%62%61%7A',
+        userAgent: 'Googlebot',
+        url: 'https://example.com/foo/bar/%62%61%7A'
+    }), res);
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.allowed, true);
@@ -318,15 +306,11 @@ test('validador mantém a semântica de percent-encoding do parser do Google', a
 test('validador rejeita teste de outro domínio', async () => {
     const res = createResponse();
 
-    await validateRobotsHandler({
-        method: 'POST',
-        headers: { host: 'example.com', 'x-forwarded-proto': 'https' },
-        body: {
-            content: 'User-agent: *\nAllow: /',
-            userAgent: 'Googlebot',
-            url: 'https://outro.example.com/'
-        }
-    }, res);
+    await validateRobotsHandler(validatorRequest({
+        content: 'User-agent: *\nAllow: /',
+        userAgent: 'Googlebot',
+        url: 'https://outro.example.com/'
+    }), res);
 
     assert.equal(res.statusCode, 400);
     assert.match(res.body.error, /deste domínio/);
@@ -335,14 +319,11 @@ test('validador rejeita teste de outro domínio', async () => {
 test('validador falha fechado quando não recebe o domínio do deployment', async () => {
     const res = createResponse();
 
-    await validateRobotsHandler({
-        method: 'POST',
-        body: {
-            content: 'User-agent: *\nAllow: /',
-            userAgent: 'Googlebot',
-            url: 'https://example.com/'
-        }
-    }, res);
+    await validateRobotsHandler(validatorRequest({
+        content: 'User-agent: *\nAllow: /',
+        userAgent: 'Googlebot',
+        url: 'https://example.com/'
+    }, {}), res);
 
     assert.equal(res.statusCode, 400);
     assert.match(res.body.error, /determinar o domínio/);
@@ -359,4 +340,11 @@ test('save-config exige sessão antes de inspecionar conteúdo grande', async ()
     }, res);
 
     assert.equal(res.statusCode, 401);
+});
+
+test('o robots.txt padrão é o mesmo do modelo e libera /api/media', () => {
+    const { DEFAULT_CONFIG } = require('../assets/js/default-config');
+
+    assert.equal(DEFAULT_ROBOTS_TXT, DEFAULT_CONFIG.robots.txt);
+    assert.match(DEFAULT_ROBOTS_TXT, /^Allow: \/api\/media$/m);
 });

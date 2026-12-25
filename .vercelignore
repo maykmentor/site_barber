@@ -1,0 +1,18 @@
+# Fora do deploy (e, portanto, fora do ar). Segredos e arquivos locais são listados
+# aqui para não depender do .gitignore num deploy feito pela linha de comando.
+# api/_lib/ NÃO entra aqui: as funções fazem require dela. Por começar com _ e ficar
+# em api/, a Vercel não a publica como função nem como arquivo.
+.env*
+token.md
+token_vercel*
+*_temp.js
+.maestri
+.vercel
+/tests
+/docs
+/scripts
+*.md
+*.sql
+/layout.html
+/tailwind.config.js
+assets/css/tailwind-input.css

@@ -1,5 +1,9 @@
-const { MAX_ROBOTS_BYTES, inspectRobotsText } = require('../lib/robots');
+const { isAuthorizedAdminRequest } = require('./_lib/admin-auth');
+const { MAX_ROBOTS_BYTES, inspectRobotsText } = require('./_lib/robots');
+const { enforceRateLimit } = require('./_lib/rate-limit');
+const { readBody } = require('./_lib/request');
 
+const VALIDATE_LIMIT = { scope: 'robots', limit: 60, windowSeconds: 10 * 60 };
 let parserModulePromise;
 
 function loadParserModule() {
@@ -11,7 +15,8 @@ function loadParserModule() {
 
 module.exports = async (req, res) => {
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Cache-Control', 'no-store');
 
     if (req.method === 'OPTIONS') {
         return res.status(200).end();
@@ -22,7 +27,14 @@ module.exports = async (req, res) => {
         return res.status(405).json({ success: false, error: 'Método não permitido.' });
     }
 
-    const { content, userAgent = 'Googlebot', url } = req.body || {};
+    // Só o painel usa esta rota: a sessão vem antes de ler o corpo.
+    if (!isAuthorizedAdminRequest(req)) {
+        return res.status(401).json({ success: false, error: 'Sessão administrativa inválida ou expirada.' });
+    }
+
+    if (!await enforceRateLimit(req, res, VALIDATE_LIMIT)) return undefined;
+
+    const { content, userAgent = 'Googlebot', url } = readBody(req) || {};
     if (typeof content !== 'string') {
         return res.status(400).json({ success: false, error: 'O conteúdo do robots.txt deve ser um texto.' });
     }

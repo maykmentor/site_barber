@@ -1,49 +1,44 @@
-// api/get-config.js
+// GET /api/get-config: configuração pública, sem segredos, com cache curto na CDN.
+// GET /api/admin-config chega aqui pela rota do vercel.json (view=admin).
+const adminConfig = require('./_lib/admin-config');
+const { toPublicConfig } = require('./_lib/public-config');
+const { loadSharedConfig } = require('./_lib/supabase-config');
+
+function isAdminView(req) {
+    return req.query?.view === 'admin' || /^\/api\/admin-config\/?(?:\?|$)/.test(req.url || '');
+}
+
 module.exports = async (req, res) => {
-    // Adiciona cabeçalhos de CORS básicos para compatibilidade
+    if (isAdminView(req)) return adminConfig(req, res);
+
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
-    // Variáveis de ambiente padrão injetadas pelo Supabase na Vercel
-    const supabaseUrl = process.env.SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
-    const configId = process.env.SUPABASE_CONFIG_ID || 'barber_config';
-
-    // Se o Supabase não estiver configurado na Vercel, a API informa de forma amigável
-    if (!supabaseUrl || !supabaseKey) {
-        return res.status(200).json({ 
-            success: false, 
-            error: "A integração do Supabase não está conectada ao projeto no painel da Vercel. Usando configurações locais padrão.",
-            config: null 
-        });
+    if (req.method === 'OPTIONS') return res.status(200).end();
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.setHeader('Allow', 'GET, HEAD, OPTIONS');
+        return res.status(405).json({ success: false, error: 'Método não permitido.' });
     }
 
+    res.setHeader('Cache-Control', 'no-store');
     try {
-        // Faz a requisição REST HTTP nativa para o Supabase (PostgREST)
-        // Busca o campo 'dados' da tabela 'configuracoes' onde 'id' é igual ao configId exclusivo
-        const response = await fetch(`${supabaseUrl}/rest/v1/configuracoes?id=eq.${encodeURIComponent(configId)}&select=dados`, {
-            headers: {
-                apikey: supabaseKey,
-                Authorization: `Bearer ${supabaseKey}`
-            }
-        });
-
-        if (!response.ok) {
-            throw new Error(`Erro na API do Supabase (${response.status}): ${response.statusText}`);
+        const { available, config } = await loadSharedConfig();
+        if (!available) {
+            return res.status(200).json({
+                success: false,
+                error: 'A integração do Supabase não está conectada ao projeto no painel da Vercel. Usando configurações locais padrão.',
+                config: null
+            });
         }
 
-        const data = await response.json();
-        
-        // Se a consulta retornar dados válidos e a linha com as configurações existir
-        if (data && data.length > 0 && data[0].dados) {
-            return res.status(200).json({ success: true, config: data[0].dados });
-        } else {
-            // Se o banco estiver vazio ou o registro ainda não tiver sido criado
-            return res.status(200).json({ success: true, config: null, info: "Nenhuma configuração encontrada no Supabase." });
+        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
+        if (!config) {
+            return res.status(200).json({ success: true, config: null, info: 'Nenhuma configuração encontrada no Supabase.' });
         }
+        return res.status(200).json({ success: true, config: toPublicConfig(config) });
     } catch (error) {
-        console.error("Erro ao ler dados do Supabase:", error);
-        return res.status(500).json({ success: false, error: `Falha na sincronização remota: ${error.message}` });
+        console.error('Erro ao ler dados do Supabase:', error);
+        return res.status(500).json({ success: false, error: 'Falha na sincronização remota.' });
     }
 };

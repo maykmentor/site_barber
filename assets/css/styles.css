@@ -1,28 +1,77 @@
+/* Fonte do CSS compilado. Depois de editar, compile e atualize os ?v= (docs/assets.md).
+   tests/render-page.test.js confere os dois. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .icon {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    fill: currentColor;
+  }
+}
+
 @font-face {
   font-family: 'Inter';
   font-style: normal;
   font-weight: 300 500;
-  src: url('../fonts/inter-regular.ttf') format('truetype');
+  font-display: swap;
+  src: url('/assets/fonts/inter-regular.woff2?v=d77e3dbc1a') format('woff2');
 }
 @font-face {
   font-family: 'Inter';
   font-style: normal;
   font-weight: 600 700;
-  src: url('../fonts/inter-bold.ttf') format('truetype');
+  font-display: swap;
+  src: url('/assets/fonts/inter-bold.woff2?v=80b0ff038e') format('woff2');
 }
 @font-face {
   font-family: 'Space Grotesk';
   font-style: normal;
   font-weight: 500 700;
-  src: url('../fonts/spacegrotesk-bold.ttf') format('truetype');
+  font-display: swap;
+  src: url('/assets/fonts/spacegrotesk-bold.woff2?v=6c454252b3') format('woff2');
 }
 @font-face {
   font-family: 'Material Symbols Outlined';
   font-style: normal;
   font-weight: 100 700;
-  src: url('../fonts/material-symbols-outlined.ttf') format('truetype');
+  font-display: block;
+  src: url('/assets/fonts/material-symbols-outlined.woff2?v=db1434a3e2') format('woff2');
 }
 
+/* Fontes do aparelho ajustadas às medidas das originais: a troca não desloca o texto. */
+@font-face {
+  font-family: 'Inter Reserva';
+  font-weight: 300 500;
+  src: local('Arial'), local('ArialMT'), local('Roboto'), local('Roboto-Regular');
+  size-adjust: 106.36%;
+  ascent-override: 91.08%;
+  descent-override: 22.68%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Reserva';
+  font-weight: 600 700;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold');
+  size-adjust: 102%;
+  ascent-override: 94.97%;
+  descent-override: 23.65%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Space Grotesk Reserva';
+  font-weight: 500 700;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold');
+  size-adjust: 101.37%;
+  ascent-override: 97.07%;
+  descent-override: 28.8%;
+  line-gap-override: 0%;
+}
+
+/* Ícones do painel. O site usa SVG embutido (docs/assets.md). */
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';
   font-weight: normal;
@@ -35,4 +84,152 @@
   white-space: nowrap;
   word-wrap: normal;
   direction: ltr;
+}
+
+/* Identidade "Obsidian & Gold" */
+.gold-gradient {
+  background: linear-gradient(135deg, var(--dynamic-primary, #ffe8c7) 0%, var(--dynamic-secondary, #ffb693) 100%) !important;
+}
+.gold-glow {
+  box-shadow: 0 0 20px rgba(var(--dynamic-primary-rgb, 255, 232, 199), 0.15) !important;
+}
+.gold-glow-hover:hover {
+  box-shadow: 0 0 30px rgba(var(--dynamic-primary-rgb, 255, 232, 199), 0.35) !important;
+}
+.text-glow {
+  text-shadow: 0 0 10px rgba(var(--dynamic-primary-rgb, 255, 232, 199), 0.3) !important;
+}
+.dynamic-outline-button {
+  color: var(--dynamic-primary, #ffe8c7);
+  background: rgba(var(--dynamic-primary-rgb, 255, 232, 199), 0.08);
+  border-color: rgba(var(--dynamic-primary-rgb, 255, 232, 199), 0.24);
+}
+@media (hover: hover) {
+  .dynamic-outline-button:hover {
+    color: #0d0e12;
+    background: linear-gradient(135deg, var(--dynamic-primary, #ffe8c7) 0%, var(--dynamic-secondary, #ffb693) 100%);
+    border-color: transparent;
+    box-shadow: 0 0 24px rgba(var(--dynamic-primary-rgb, 255, 232, 199), 0.22);
+  }
+}
+.dark-map {
+  filter: invert(90%) hue-rotate(180deg) opacity(75%);
+}
+.dark-map:hover {
+  filter: invert(90%) hue-rotate(180deg) opacity(90%);
+}
+
+/* Página pública (body.site) */
+.site {
+  /* Altura do botão fixo do celular: respiro, botão de 52px, respiro e borda. */
+  --sticky-height: calc(77px + env(safe-area-inset-bottom));
+}
+.site,
+#navbar,
+#dock {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.site :focus-visible {
+  outline: 2px solid var(--dynamic-primary, #ffe8c7);
+  outline-offset: 3px;
+}
+.hero-height {
+  min-height: 95vh;
+  min-height: 95svh;
+}
+#navbar.is-scrolled {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  background-color: rgba(var(--dynamic-background-rgb, 14, 14, 14), 0.8);
+}
+#menu > summary::-webkit-details-marker {
+  display: none;
+}
+#menu:not([open]) .icon-close,
+#menu[open] .icon-open {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+/* O navegador baixa imagem "lazy" e mapa até 2.500 px antes da hora. Com content-visibility isso
+   só acontece perto da tela; a altura reservada é a real, então nada se move. */
+#map {
+  content-visibility: auto;
+}
+@media (max-width: 767px) {
+  #gallery-frame {
+    content-visibility: auto;
+    contain-intrinsic-height: calc(min(85vw, 320px) * 0.75 + 0.5rem);
+  }
+}
+@media (min-width: 768px) {
+  #gallery-list > [data-extra] {
+    display: none;
+  }
+}
+#lightbox::backdrop {
+  background: rgba(0, 0, 0, 0.95);
+}
+html:has(#lightbox[open]) {
+  overflow: hidden;
+}
+/* O aviso sobe com o botão fixo. Por transform, isso não conta como deslocamento da página. */
+#privacy-notice {
+  transition: transform 0.25s ease-out;
+}
+@media (max-width: 767px) {
+  #privacy-notice.is-raised {
+    transform: translateY(calc(-1 * var(--sticky-height)));
+  }
+  /* O botão fixo sai de cena com o menu ou a foto abertos. */
+  body:has(#menu[open]) #sticky-bar,
+  body:has(#lightbox[open]) #sticky-bar {
+    display: none;
+  }
+  body:has(#menu[open]) #privacy-notice.is-raised {
+    transform: none;
+  }
+}
+/* O aviso de privacidade não cobre o fim do rodapé. */
+body:has(#privacy-notice:not([hidden])) {
+  padding-bottom: 5rem;
+}
+
+/* A classe .reveal só entra por JavaScript: sem ele, nada fica escondido. */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    opacity: 0;
+  }
+  .reveal.revealed {
+    opacity: 1;
+    animation: reveal 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #sticky-bar,
+  #privacy-notice {
+    animation: dock-in 0.25s ease-out;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(32px);
+    }
+  }
+  @keyframes dock-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  #privacy-notice {
+    transition: none;
+  }
 }

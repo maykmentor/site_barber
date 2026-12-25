@@ -1,6 +1,9 @@
+// Como compilar: docs/assets.md
+const withAlpha = (variable, fallback) => ({ opacityValue = 1 }) => `rgba(var(${variable}, ${fallback}), ${opacityValue})`;
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ["./*.html"],
+  content: ["./index.html", "./privacidade.html", "./admin.html", "./api/_lib/render-page.js", "./assets/js/site.js"],
   darkMode: "class",
   theme: {
     extend: {
@@ -13,7 +16,11 @@ module.exports = {
         'surface-container-low': 'var(--dynamic-surface, #0e0e0e)',
         'primary-container': 'var(--dynamic-primary, #ffe8c7)',
         'surface-tint': 'var(--dynamic-primary, #ffe8c7)',
-        
+
+        // primary e background do painel com transparência: bg-gold/10, from-night/90
+        gold: withAlpha('--dynamic-primary-rgb', '255, 232, 199'),
+        night: withAlpha('--dynamic-background-rgb', '14, 14, 14'),
+
         // Cores de fallback padrão DEFAULT_COLORS
         "surface-variant": "#343539",
         "on-primary-container": "#765100",
@@ -64,8 +71,8 @@ module.exports = {
         "gutter": "16px"
       },
       fontFamily: {
-        "sans": ["Inter", "sans-serif"],
-        "display": ["Space Grotesk", "sans-serif"]
+        "sans": ["Inter", "Inter Reserva", "sans-serif"],
+        "display": ["Space Grotesk", "Space Grotesk Reserva", "sans-serif"]
       }
     }
   },

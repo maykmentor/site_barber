@@ -102,8 +102,8 @@ function deriveSeo(config, origin, options = {}) {
         : (name === 'Barbearia' ? 'Barbearia | Atendimento e estilo masculino' : `${name} | Barbearia`);
     const servicesText = services.slice(0, 3).join(', ');
     const fallbackDescription = location.label
-        ? `${name} em ${location.label}. ${servicesText ? `${servicesText}. ` : ''}Agende seu horario pelo WhatsApp.`
-        : `${name}. Cortes masculinos, barba e atendimento especializado. Agende seu horario pelo WhatsApp.`;
+        ? `${name} em ${location.label}. ${servicesText ? `${servicesText}. ` : ''}Agende seu horário pelo WhatsApp.`
+        : `${name}. Cortes masculinos, barba e atendimento especializado. Agende seu horário pelo WhatsApp.`;
     const title = cleanText(seo.title) || truncate(fallbackTitle, 65);
     const description = cleanText(seo.description) || truncate(fallbackDescription, 160);
     const socialTitle = cleanText(seo.social_title) || title;
@@ -156,7 +156,7 @@ function deriveSeo(config, origin, options = {}) {
         ...(services.length ? {
             hasOfferCatalog: {
                 '@type': 'OfferCatalog',
-                name: 'Servicos',
+                name: 'Serviços',
                 itemListElement: services.map(serviceName => ({
                     '@type': 'Offer',
                     itemOffered: {
@@ -221,49 +221,9 @@ function renderSeoHead(seo) {
 
 function injectSeoHead(html, seo) {
     if (!SEO_BLOCK_PATTERN.test(html)) {
-        throw new Error('Bloco SEO dinamico nao encontrado no index.html.');
+        throw new Error('Bloco SEO dinâmico não encontrado no index.html.');
     }
-    return html.replace(SEO_BLOCK_PATTERN, renderSeoHead(seo).trim());
-}
-
-function replaceTextById(html, id, value) {
-    const text = cleanText(value);
-    if (!text) return html;
-    const escapedId = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`(<([a-z][a-z0-9]*)[^>]*\\bid="${escapedId}"[^>]*>)[\\s\\S]*?(<\\/\\2>)`, 'i');
-    return html.replace(pattern, (_match, opening, _tag, closing) => `${opening}${escapeHtml(text)}${closing}`);
-}
-
-function injectCriticalContent(html, config) {
-    if (!config) return html;
-    const replacements = {
-        'nav-site-name': cleanText(config.general?.name).toUpperCase(),
-        'footer-site-name': config.general?.name,
-        'hero-title': config.hero?.title,
-        'hero-subtitle': config.hero?.subtitle,
-        'about-section-title': config.about?.section_title,
-        'about-section-subtitle': config.about?.section_subtitle,
-        'problem-title': config.about?.problem_title,
-        'solution-title': config.about?.solution_title,
-        'services-section-title': config.services_section?.title,
-        'services-section-subtitle': config.services_section?.subtitle,
-        'location-sec-title': config.location?.title,
-        'location-sec-desc': config.location?.desc,
-        'loc-address': config.location?.address,
-        'loc-hours': config.location?.hours
-    };
-
-    if (Array.isArray(config.services)) {
-        config.services.slice(0, 3).forEach((service, index) => {
-            replacements[`serv-${index}-name`] = service?.name;
-            replacements[`serv-${index}-desc`] = service?.desc;
-        });
-    }
-
-    return Object.entries(replacements).reduce(
-        (result, [id, value]) => replaceTextById(result, id, value),
-        html
-    );
+    return html.replace(SEO_BLOCK_PATTERN, () => renderSeoHead(seo).trim());
 }
 
 module.exports = {
@@ -272,7 +232,6 @@ module.exports = {
     escapeXml,
     getLocation,
     hasOfficialIdentity,
-    injectCriticalContent,
     injectSeoHead,
     parseOpeningHours,
     renderSeoHead,

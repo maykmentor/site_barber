@@ -7,7 +7,7 @@
     <title>Barber Premium | Painel de Controle</title>
     
     <!-- Recursos Estáticos Locais Compilados para Alta Performance (PageSpeed 100) -->
-    <link href="assets/css/app-compiled.min.css" rel="stylesheet"/>
+    <link href="/assets/css/app-compiled.min.css?v=ceace468ec" rel="stylesheet"/>
     <style>
         /* Variáveis CSS padrão para compatibilidade com o CSS compilado estático */
         :root {
@@ -42,6 +42,14 @@
             background-color: #1a1919 !important;
             border-color: #4f4536 !important;
             color: #e3e2e7 !important;
+        }
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        /* Fechado, o aviso sai inteiro da tela (a margem direita deixava uma faixa visível). */
+        #toast.translate-x-full {
+            transform: translateX(calc(100% + 2rem)) !important;
         }
         input:focus, textarea:focus, select:focus {
             border-color: var(--dynamic-primary, #ffc562) !important;
@@ -146,6 +154,9 @@
                     <button data-tab="integracoes" class="tab-btn flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold tracking-wide uppercase transition-colors text-left text-on-surface-variant hover:bg-surface-container-high hover:text-primary">
                         <span class="material-symbols-outlined text-lg">sync_alt</span> Integrações
                     </button>
+                    <button data-tab="scripts" class="tab-btn flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold tracking-wide uppercase transition-colors text-left text-on-surface-variant hover:bg-surface-container-high hover:text-primary">
+                        <span class="material-symbols-outlined text-lg">code</span> Scripts do Site
+                    </button>
                 </nav>
                 
                 <hr class="border-outline-variant/20">
@@ -156,7 +167,7 @@
             </div>
             
             <!-- Link Clicável para o Site -->
-            <a href="index.html" class="flex items-center justify-center gap-2 bg-surface-container-low border border-outline-variant/20 rounded-xl p-3 text-xs font-bold uppercase tracking-wider text-primary hover:bg-surface-container transition-colors shadow-md">
+            <a href="/" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 bg-surface-container-low border border-outline-variant/20 rounded-xl p-3 text-xs font-bold uppercase tracking-wider text-primary hover:bg-surface-container transition-colors shadow-md">
                 <span class="material-symbols-outlined text-base">visibility</span>
                 Visualizar Site
             </a>
@@ -202,6 +213,7 @@
                             <label class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">WhatsApp de Agendamento</label>
                             <input type="text" id="g-whatsapp" class="w-full px-4 py-3 rounded-lg text-sm">
                             <span class="text-[10px] text-on-surface-variant font-light">Use formato internacional com DDD (Ex: +55 11 99999-9999)</span>
+                            <span id="g-whatsapp-warning" class="text-[10px] text-error font-medium hidden" role="status">Este número parece estar sem o 9 do celular ou incompleto. Confira antes de salvar.</span>
                         </div>
                     </div>
                     
@@ -705,7 +717,7 @@
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="seo-primary-keyword" class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Termo principal</label>
-                                <input type="text" id="seo-primary-keyword" class="w-full px-4 py-3 rounded-lg text-sm" placeholder="barbearia em Lucas do Rio Verde">
+                                <input type="text" id="seo-primary-keyword" class="w-full px-4 py-3 rounded-lg text-sm" placeholder="barbearia em Sua Cidade">
                             </div>
                             <div class="flex flex-col gap-2">
                                 <label for="seo-secondary-keywords" class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Termos complementares</label>
@@ -846,16 +858,6 @@
                             <input type="text" id="i-gtm" class="w-full px-4 py-3 rounded-lg text-sm" placeholder="GTM-XXXXXX">
                             <span class="text-[10px] text-on-surface-variant font-light">Insira o código identificador GTM para ativar o rastreamento dinamicamente no site.</span>
                         </div>
-                        <div class="flex flex-col gap-2">
-                            <label class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">URL do Webhook de Conversão (n8n / API)</label>
-                            <div class="flex gap-2">
-                                <input type="text" id="i-webhook" class="flex-grow px-4 py-3 rounded-lg text-sm" placeholder="https://seu-n8n.webhook.gmn/webhook/conversao">
-                                <button type="button" id="test-webhook-btn" class="bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/30 text-primary-container px-4 py-2 rounded-lg text-xs font-bold uppercase transition-colors shrink-0 flex items-center gap-1">
-                                    <span class="material-symbols-outlined text-base">send</span> Testar
-                                </button>
-                            </div>
-                            <span class="text-[10px] text-on-surface-variant font-light">Dispara um evento de teste via requisição assíncrona POST para validar seu fluxo de automação no n8n.</span>
-                        </div>
                     </div>
                     
                     <hr class="border-outline-variant/15 my-2">
@@ -866,8 +868,11 @@
                      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div class="flex flex-col gap-2">
                             <label class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Google Places API Key</label>
-                            <input type="password" id="i-places-key" class="w-full px-4 py-3 rounded-lg text-sm" placeholder="AIzaSy... (Chave de API do Google Cloud)">
-                            <span class="text-[10px] text-on-surface-variant font-light">Chave de API com acesso liberado a "Places API" no Google Cloud Console.</span>
+                            <input type="password" id="i-places-key" autocomplete="off" class="w-full px-4 py-3 rounded-lg text-sm" placeholder="AIzaSy... (Chave de API do Google Cloud)">
+                            <span id="i-places-key-status" class="text-[10px] text-on-surface-variant font-light">Chave de API com acesso liberado a "Places API" no Google Cloud Console.</span>
+                            <label class="flex items-center gap-2 text-[10px] text-on-surface-variant font-light">
+                                <input type="checkbox" id="i-places-key-clear"> Apagar a chave salva ao salvar
+                            </label>
                         </div>
                         <div class="flex flex-col gap-2">
                             <label class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Google Place ID do Estabelecimento</label>
@@ -882,12 +887,28 @@
                     </div>
                 </div>
                 
+                <!-- ABA: SCRIPTS PERSONALIZADOS -->
+                <div id="tab-content-scripts" class="tab-content hidden flex flex-col gap-5">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <p class="text-xs text-on-surface-variant font-light">Cole aqui pixels, chats, mapas de calor e outros códigos. Eles entram no site público logo antes de <code>&lt;/body&gt;</code>, na ordem desta lista. O painel nunca executa esses códigos.</p>
+                        <button type="button" id="script-add-btn" class="shrink-0 flex items-center gap-1.5 bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/30 text-primary-container px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all duration-300">
+                            <span class="material-symbols-outlined text-base">add</span> Adicionar script
+                        </button>
+                    </div>
+                    <div class="bg-error/10 border border-error/30 rounded-xl p-4">
+                        <p class="text-xs text-error font-semibold">Use somente códigos de fornecedores em que você confia.</p>
+                        <p class="text-[10px] text-on-surface-variant font-light mt-1">Um script tem acesso total à página e aos visitantes. Se o site apresentar problema depois de adicionar um código, desative-o e salve. A mudança aparece no site em até alguns minutos por causa do cache.</p>
+                    </div>
+                    <div id="scripts-list" class="flex flex-col gap-5"></div>
+                    <p id="scripts-count" class="text-[10px] text-on-surface-variant" role="status" aria-live="polite"></p>
+                </div>
+
                 <!-- Rodapé de Ações do Formulário -->
                 <div class="mt-auto pt-6 border-t border-outline-variant/15 flex justify-end gap-3">
                     <button type="button" id="cancel-btn" class="bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/30 text-on-surface px-6 py-3 rounded-lg text-xs font-bold uppercase transition-colors">
                         Cancelar
                     </button>
-                    <button type="submit" class="gold-gradient text-on-primary px-8 py-3 rounded-lg text-xs font-bold uppercase gold-glow hover:scale-[1.02] transform active:scale-95 transition-all duration-300">
+                    <button type="submit" id="save-btn" class="gold-gradient text-on-primary px-8 py-3 rounded-lg text-xs font-bold uppercase gold-glow hover:scale-[1.02] transform active:scale-95 transition-all duration-300">
                         Salvar Alterações
                     </button>
                 </div>
@@ -896,138 +917,35 @@
     </div>
 
     <!-- Alert / Toast de Notificação -->
-    <div id="toast" class="fixed top-6 right-6 z-50 bg-[#131313] border-l-4 border-primary-container px-6 py-4 rounded-lg shadow-2xl flex items-center gap-3 transform translate-x-full transition-transform duration-500">
+    <div id="toast" role="status" aria-live="polite" class="fixed top-6 right-6 z-50 bg-[#131313] border-l-4 border-primary-container px-6 py-4 rounded-lg shadow-2xl flex items-center gap-3 transform translate-x-full transition-transform duration-500">
         <span class="material-symbols-outlined text-primary-container">check_circle</span>
         <div>
-            <span class="text-xs font-bold uppercase tracking-wider block text-on-surface">Sucesso!</span>
+            <span class="text-xs font-bold uppercase tracking-wider block text-on-surface">Painel</span>
             <span class="text-[10px] text-on-surface-variant" id="toast-msg">As alterações foram salvas.</span>
         </div>
     </div>
 
     <!-- Script de Lógica do Painel de Edição -->
+    <script src="/assets/js/default-config.js?v=1561b66ddb"></script>
     <script>
         // CONFIGURAÇÕES PADRÃO (FACTORY RESET)
-        const DEFAULT_CONFIG = {
-          general: {
-            name: "Barber Premium",
-            whatsapp: "+55 11 99999-9999",
-            google_rating: "4.9",
-            google_reviews_count: "500",
-            logo_url: "",
-            logo_url_mobile: "",
-            instagram_url: "https://instagram.com/barber_barbershop",
-            facebook_url: "https://facebook.com/barber_barbershop"
-          },
-          colors: {
-            background: "#0e0e0e",
-            surface: "#131313",
-            primary: "#ffc562",
-            secondary: "#ff9159"
-          },
-          hero: {
-            title: "Estilo Incomparável para o Homem Moderno",
-            subtitle: "A experiência premium de barbearia que você merece. Acabamento impecável, ambiente de alto padrão e profissionais de elite.",
-            bg_image: "assets/images/hero-bg.webp",
-            bg_image_mobile: "",
-            bg_opacity: "25"
-          },
-          about: {
-            section_title: "Sobre & Dores",
-            section_subtitle: "Entenda os problemas que eliminamos e o padrão premium que entregamos em cada atendimento.",
-            problem_title: "Cansado de cortes genéricos?",
-            problems: [
-              "Espera interminável em recepções barulhentas.",
-              "Falta de atenção aos detalhes e acabamentos apressados.",
-              "Profissionais sem especialização em visagismo masculino.",
-              "Ambientes desconfortáveis que parecem fábricas de corte."
-            ],
-            solution_title: "O Padrão Barber",
-            solutions: [
-              "Atendimento Pontual e Exclusivo: Respeito total à sua agenda.",
-              "Visagismo Avançado: Alinhamento com a estrutura do seu rosto.",
-              "Lounge de Elite: Café gourmet e cervejas artesanais cortesia.",
-              "Navalha clássica & toalha quente: O ritual tradicional em alto nível."
-            ]
-          },
-          services_section: {
-            title: "Experiências de Grooming Premium",
-            subtitle: "A combinação impecável de técnicas clássicas com o dinamismo do estilo moderno."
-          },
-          services: [
-            {
-              name: "Corte Signature",
-              desc: "Análise visagista, lavagem capilar revitalizante com shampoo especial, corte preciso (tesoura ou fade) e estilização profissional com pomada de luxo.",
-              price: "120"
-            },
-            {
-              name: "Barba Barber",
-              desc: "Ritual tradicional de toalha quente com óleos essenciais, massagem facial relaxante, espuma artesanal sob medida, barbear cirúrgico com navalhete clássico e bálsamo refrescante.",
-              price: "90"
-            },
-            {
-              name: "Combo Imperial",
-              desc: "A experiência suprema em cuidados masculinos. Combina o Corte Signature completo com o ritual clássico da Barba Barber, finalizado com lavagem especial e uma dose do nosso melhor Single Malt.",
-              price: "190"
-            }
-          ],
-          gallery: [
-            { id: "cortes-0", category: "cortes", img: "assets/images/corte1.webp", img_mobile: "", title: "Corte Signature", desc: "Degradê preciso e finalização impecável." },
-            { id: "cortes-1", category: "cortes", img: "assets/images/corte2.webp", img_mobile: "", title: "Ritual da Navalha", desc: "Toalha quente clássica e barbear ultra alinhado." },
-            { id: "cortes-2", category: "cortes", img: "assets/images/corte3.webp", img_mobile: "", title: "Lounge Clássico", desc: "Drinks refinados e atendimento com single malt." },
-            { id: "cortes-3", category: "cortes", img: "assets/images/corte4.webp", img_mobile: "", title: "Pomadas de Luxo", desc: "Produtos de elite para fixação e saúde dos cabelos." },
-            { id: "interno-0", category: "interno", img: "assets/images/interno1.webp", img_mobile: "", title: "Lounge VIP", desc: "Poltronas premium para relaxamento completo." },
-            { id: "interno-1", category: "interno", img: "assets/images/interno2.webp", img_mobile: "", title: "Bar Gourmet", desc: "Cafés e destilados selecionados para nossos convidados." },
-            { id: "externo-0", category: "interno", img: "assets/images/externo.webp", img_mobile: "", title: "Nossa Fachada", desc: "Presença majestosa com arquitetura moderna e luxuosa." },
-            { id: "clientes-0", category: "clientes", img: "assets/images/cliente1.webp", img_mobile: "", title: "Estilo Lifestyle", desc: "Visual esculpido de acordo com a personalidade do cliente." },
-            { id: "clientes-1", category: "clientes", img: "assets/images/cliente2.webp", img_mobile: "", title: "Clube Barber", desc: "O ponto de encontro de grandes homens de negócios." },
-            { id: "equipe-0", category: "equipe", img: "assets/images/barbeiro1.webp", img_mobile: "", title: "Bruno Navalha", desc: "Mestre em Cortes Clássicos e Visagismo" },
-            { id: "equipe-1", category: "equipe", img: "assets/images/barbeiro2.webp", img_mobile: "", title: "Lucas Fade", desc: "Especialista em Degradê e Design de Barba" }
-          ],
-          location: {
-            title: "Sofisticação no Coração de São Paulo",
-            desc: "Nossa unidade principal está estrategicamente posicionada para sua maior conveniência, com estacionamento privativo e serviço de manobrista gratuito para clientes.",
-            city: "São Paulo - SP",
-            address: "Av. Paulista, 1000 - Bela Vista, São Paulo - SP",
-            hours: "Segunda a Sábado: 09h às 21h",
-            directions_url: "",
-            map_iframe: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3657.1975870002874!2d-46.654316085022175!3d-23.561349884682054!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x94ce59c8da06ab91%3A0xf65cd64d35eb659c!2sAv.%20Paulista%2C%201000%20-%20Bela%20Vista%2C%20S%C3%A3o%20Paulo%20-%20SP%2C%2001310-100!5e0!3m2!1spt-BR!2sbr!4v1684784910394!5m2!1spt-BR!2sbr"
-          },
-          seo: {
-            title: "",
-            description: "",
-            canonical_url: "",
-            social_title: "",
-            social_description: "",
-            social_image_url: "",
-            primary_keyword: "",
-            secondary_keywords: []
-          },
-          robots: {
-            txt: "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /admin.html\nDisallow: /api/"
-          },
-          integrations: {
-            gtm_id: "",
-            webhook_url: "",
-            places_key: "",
-            places_id: ""
-          },
-          buttons: {
-            nav_reservar: "Reservar Experiência",
-            hero_primary: "Reservar Experiência",
-            hero_secondary: "Conhecer Serviços",
-            serv_0: "Reservar Experiência",
-            serv_1: "Reservar Experiência",
-            serv_2: "Reservar Experiência",
-            loc_directions: "Como Chegar",
-            loc_reception: "Falar com Recepção",
-            cta_footer: "Agendar Agora via WhatsApp"
-          },
-          team_section: {
-            title: "Mestres da Navalha",
-            subtitle: "Profissionais altamente qualificados, especialistas em visagismo e no ritual clássico de barbearia.",
-            wa_message_template: "Olá! Gostaria de agendar um horário com o barbeiro {nome}."
-          }
-        };
+        // Modelo base com dados fictícios: assets/js/default-config.js (o mesmo que o site usa sem configuração salva).
+        const DEFAULT_CONFIG = window.BARBER_TEMPLATE.DEFAULT_CONFIG;
+
+        let hasPendingConfigChanges = false;
+        let configLoaded = false;
+        let configRevision = 0;
+
+        function markPendingChanges() {
+            hasPendingConfigChanges = true;
+            configRevision += 1;
+        }
+
+        window.addEventListener('beforeunload', event => {
+            if (!hasPendingConfigChanges) return;
+            event.preventDefault();
+            event.returnValue = '';
+        });
 
         // CONTROLE DE AUTENTICAÇÃO
         const loginContainer = document.getElementById('login-container');
@@ -1039,7 +957,7 @@
             e.preventDefault();
             const enteredPassword = document.getElementById('password').value;
             const submitButton = loginForm.querySelector('button[type="submit"]');
-            const originalButtonText = submitButton.textContent;
+            const originalButtonHtml = submitButton.innerHTML;
             submitButton.disabled = true;
             submitButton.textContent = 'Validando...';
             errorMsg.classList.add('hidden');
@@ -1050,7 +968,7 @@
                     body: JSON.stringify({ password: enteredPassword })
                 });
                 const data = await response.json();
-                if (!response.ok || !data.success || !data.token) throw new Error('Credenciais inválidas.');
+                if (!response.ok || !data.success || !data.token) throw new Error(data.error || 'Credenciais inválidas.');
                 sessionStorage.setItem('elegance_session', 'authenticated');
                 sessionStorage.setItem('elegance_admin_token', data.token);
                 document.getElementById('password').value = '';
@@ -1060,7 +978,7 @@
                 errorMsg.classList.remove('hidden');
             } finally {
                 submitButton.disabled = false;
-                submitButton.textContent = originalButtonText;
+                submitButton.innerHTML = originalButtonHtml;
             }
         });
 
@@ -1074,12 +992,33 @@
         function showPanel() {
             loginContainer.classList.add('hidden');
             adminPanel.classList.remove('hidden');
-            loadCurrentConfig();
+            errorMsg.classList.add('hidden');
+            // Após renovar a sessão, mantém as edições que ainda não foram salvas.
+            if (!(configLoaded && hasPendingConfigChanges)) loadCurrentConfig();
+        }
+
+        function clearAdminSession() {
+            sessionStorage.removeItem('elegance_session');
+            sessionStorage.removeItem('elegance_admin_token');
+        }
+
+        function getAdminHeaders(extra = {}) {
+            return { ...extra, Authorization: `Bearer ${sessionStorage.getItem('elegance_admin_token') || ''}` };
+        }
+
+        // Sessão expirada: volta ao login sem apagar o que está preenchido no formulário.
+        function handleExpiredSession() {
+            clearAdminSession();
+            adminPanel.classList.add('hidden');
+            loginContainer.classList.remove('hidden');
+            errorMsg.textContent = 'Sua sessão expirou. Entre novamente para continuar.';
+            errorMsg.classList.remove('hidden');
         }
 
         document.getElementById('logout-btn').addEventListener('click', () => {
-            sessionStorage.removeItem('elegance_session');
-            sessionStorage.removeItem('elegance_admin_token');
+            if (hasPendingConfigChanges && !confirm('Há alterações não salvas. Deseja sair mesmo assim?')) return;
+            hasPendingConfigChanges = false;
+            clearAdminSession();
             window.location.reload();
         });
 
@@ -1151,7 +1090,8 @@
             let strongestAllow = 0;
 
             content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n').forEach(originalLine => {
-                const line = originalLine.replace(/#.*$/, '').trim();
+                const comment = originalLine.indexOf('#');
+                const line = (comment === -1 ? originalLine : originalLine.slice(0, comment)).trim();
                 const separator = line.indexOf(':');
                 if (!line || separator === -1) return;
                 const directive = line.slice(0, separator).trim().toLowerCase();
@@ -1334,8 +1274,7 @@
                 });
                 const data = await response.json();
                 if (response.status === 401) {
-                    sessionStorage.removeItem('elegance_session');
-                    sessionStorage.removeItem('elegance_admin_token');
+                    handleExpiredSession();
                 }
                 if (!response.ok || !data.success || !data.url) {
                     throw new Error(data.error || 'Não foi possível enviar a imagem.');
@@ -1344,7 +1283,7 @@
                 const imageInput = document.getElementById('seo-social-image');
                 imageInput.value = data.url;
                 imageInput.dispatchEvent(new Event('input'));
-                hasPendingConfigChanges = true;
+                markPendingChanges();
                 updateSocialImagePreview();
                 status.textContent = 'Imagem enviada. Clique em Salvar Alterações para publicar a nova URL no SEO.';
                 status.style.color = 'var(--dynamic-primary)';
@@ -1362,7 +1301,7 @@
             const imageInput = document.getElementById('seo-social-image');
             imageInput.value = '';
             imageInput.dispatchEvent(new Event('input'));
-            hasPendingConfigChanges = true;
+            markPendingChanges();
             updateSocialImagePreview();
             const status = document.getElementById('seo-social-image-status');
             status.textContent = 'Imagem removida da configuração. Clique em Salvar Alterações para publicar.';
@@ -1394,7 +1333,7 @@
 
         function applyRobotsPreset(content) {
             robotsTextarea.value = content;
-            hasPendingConfigChanges = true;
+            markPendingChanges();
             updateRobotsByteCount();
             updateSeoPreview();
             document.getElementById('seo-validation-status').classList.add('hidden');
@@ -1439,13 +1378,17 @@
             try {
                 const response = await fetch('/api/validate-robots', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({
                         content: robotsTextarea.value,
                         userAgent,
                         url: targetUrl
                     })
                 });
+                if (response.status === 401) {
+                    handleExpiredSession();
+                    return;
+                }
                 const data = await response.json();
 
                 if (!response.ok || !data.success) {
@@ -1576,8 +1519,8 @@
                             category: 'cortes',
                             img: img,
                             img_mobile: configObj.gallery_mobile ? (configObj.gallery_mobile[i] || '') : '',
-                            title: configObj.gallery_titles ? (configObj.gallery_titles[i] || '') : 'Corte Signature',
-                            desc: configObj.gallery_subtitles ? (configObj.gallery_subtitles[i] || '') : 'Degradê preciso e finalização impecável.'
+                            title: configObj.gallery_titles ? (configObj.gallery_titles[i] || '') : '',
+                            desc: configObj.gallery_subtitles ? (configObj.gallery_subtitles[i] || '') : ''
                         });
                     }
                 });
@@ -1592,8 +1535,8 @@
                             category: 'interno',
                             img: img,
                             img_mobile: configObj.gallery_interno_mobile ? (configObj.gallery_interno_mobile[i] || '') : '',
-                            title: configObj.gallery_interno_titles ? (configObj.gallery_interno_titles[i] || '') : 'Lounge VIP',
-                            desc: configObj.gallery_interno_subtitles ? (configObj.gallery_interno_subtitles[i] || '') : 'Poltronas premium para relaxamento completo.'
+                            title: configObj.gallery_interno_titles ? (configObj.gallery_interno_titles[i] || '') : '',
+                            desc: configObj.gallery_interno_subtitles ? (configObj.gallery_interno_subtitles[i] || '') : ''
                         });
                     }
                 });
@@ -1606,8 +1549,8 @@
                     category: 'externo',
                     img: configObj.gallery_externo,
                     img_mobile: configObj.gallery_externo_mobile || '',
-                    title: configObj.gallery_externo_title || 'Nossa Fachada',
-                    desc: configObj.gallery_externo_subtitle || 'Presença majestosa com arquitetura moderna e luxuosa.'
+                    title: configObj.gallery_externo_title || '',
+                    desc: configObj.gallery_externo_subtitle || ''
                 });
             }
             
@@ -1620,8 +1563,8 @@
                             category: 'clientes',
                             img: img,
                             img_mobile: configObj.gallery_clientes_mobile ? (configObj.gallery_clientes_mobile[i] || '') : '',
-                            title: configObj.gallery_clientes_titles ? (configObj.gallery_clientes_titles[i] || '') : 'Estilo Lifestyle',
-                            desc: configObj.gallery_clientes_subtitles ? (configObj.gallery_clientes_subtitles[i] || '') : 'Visual esculpido de acordo com a personalidade do cliente.'
+                            title: configObj.gallery_clientes_titles ? (configObj.gallery_clientes_titles[i] || '') : '',
+                            desc: configObj.gallery_clientes_subtitles ? (configObj.gallery_clientes_subtitles[i] || '') : ''
                         });
                     }
                 });
@@ -1633,11 +1576,13 @@
 
         let currentGalleryData = [];
         let currentConfigData = DEFAULT_CONFIG;
-        let hasPendingConfigChanges = false;
+        let currentScripts = [];
+        let lastSavedConfig = '';
+        let configVersion = '';
         let configLoadRequest = 0;
 
         document.getElementById('config-form').addEventListener('input', event => {
-            if (event.isTrusted) hasPendingConfigChanges = true;
+            if (event.isTrusted) markPendingChanges();
         });
 
         function renderAdminGallery() {
@@ -1660,6 +1605,9 @@
             const categoryCounters = { cortes: 0, interno: 0, externo: 0, clientes: 0, equipe: 0 };
 
             currentGalleryData.forEach((item) => {
+                const itemId = escapeHTML(item.id);
+                const imgDesktop = escapeHTML(item.img || '');
+                const imgMobile = escapeHTML(item.img_mobile || '');
                 const cat = item.category || 'cortes';
                 const container = containers[cat];
                 if (!container) return;
@@ -1668,10 +1616,10 @@
                 const count = categoryCounters[cat];
 
                 const cardHTML = `
-                    <div class="border-b border-outline-variant/10 pb-5 mb-1" id="gallery-card-${item.id}">
+                    <div class="border-b border-outline-variant/10 pb-5 mb-1" id="gallery-card-${itemId}">
                         <div class="flex justify-between items-center mb-3">
                             <span class="text-xs font-semibold text-on-surface">Foto ${count}</span>
-                            <button type="button" onclick="deleteGalleryItem('${item.id}')" class="text-red-400 hover:text-red-300 text-[10px] font-bold uppercase transition-colors flex items-center gap-1">
+                            <button type="button" data-delete-id="${itemId}" class="text-red-400 hover:text-red-300 text-[10px] font-bold uppercase transition-colors flex items-center gap-1">
                                 <span class="material-symbols-outlined text-sm">delete</span> Excluir
                             </button>
                         </div>
@@ -1682,15 +1630,15 @@
                                 <div class="flex flex-col gap-1 items-center">
                                     <span class="text-[9px] font-bold uppercase tracking-wider text-on-surface-variant">Desktop</span>
                                     <div class="w-20 h-20 bg-surface-container-high rounded-xl overflow-hidden border border-outline-variant/20 flex items-center justify-center shrink-0">
-                                        <img id="preview-dt-${item.id}" src="${item.img || ''}" alt="Preview Desktop" class="w-full h-full object-cover ${item.img ? '' : 'hidden'}">
-                                        <span id="placeholder-dt-${item.id}" class="material-symbols-outlined text-on-surface-variant text-xl ${item.img ? 'hidden' : ''}">image</span>
+                                        <img id="preview-dt-${itemId}" src="${imgDesktop}" alt="Preview Desktop" class="w-full h-full object-cover ${item.img ? '' : 'hidden'}">
+                                        <span id="placeholder-dt-${itemId}" class="material-symbols-outlined text-on-surface-variant text-xl ${item.img ? 'hidden' : ''}">image</span>
                                     </div>
                                 </div>
                                 <div class="flex flex-col gap-1 items-center">
                                     <span class="text-[9px] font-bold uppercase tracking-wider text-on-surface-variant">Mobile</span>
                                     <div class="w-20 h-20 bg-surface-container-high rounded-xl overflow-hidden border border-outline-variant/20 flex items-center justify-center shrink-0">
-                                        <img id="preview-mb-${item.id}" src="${item.img_mobile || item.img || ''}" alt="Preview Mobile" class="w-full h-full object-cover ${(item.img_mobile || item.img) ? '' : 'hidden'}">
-                                        <span id="placeholder-mb-${item.id}" class="material-symbols-outlined text-on-surface-variant text-xl ${(item.img_mobile || item.img) ? 'hidden' : ''}">image</span>
+                                        <img id="preview-mb-${itemId}" src="${imgMobile || imgDesktop}" alt="Preview Mobile" class="w-full h-full object-cover ${(item.img_mobile || item.img) ? '' : 'hidden'}">
+                                        <span id="placeholder-mb-${itemId}" class="material-symbols-outlined text-on-surface-variant text-xl ${(item.img_mobile || item.img) ? 'hidden' : ''}">image</span>
                                     </div>
                                 </div>
                             </div>
@@ -1700,31 +1648,31 @@
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div class="flex flex-col gap-1.5">
                                         <label class="text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant">Headline (Título)</label>
-                                        <input type="text" class="w-full px-3 py-2 text-xs rounded-lg g-item-title" data-id="${item.id}" value="${escapeHTML(item.title || '')}" placeholder="Título da Foto">
+                                        <input type="text" class="w-full px-3 py-2 text-xs rounded-lg g-item-title" data-id="${itemId}" value="${escapeHTML(item.title || '')}" placeholder="Título da Foto">
                                     </div>
                                     <div class="flex flex-col gap-1.5">
                                         <label class="text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant">Sub-headline (Descrição)</label>
-                                        <input type="text" class="w-full px-3 py-2 text-xs rounded-lg g-item-desc" data-id="${item.id}" value="${escapeHTML(item.desc || '')}" placeholder="Descrição da Foto">
+                                        <input type="text" class="w-full px-3 py-2 text-xs rounded-lg g-item-desc" data-id="${itemId}" value="${escapeHTML(item.desc || '')}" placeholder="Descrição da Foto">
                                     </div>
                                 </div>
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div class="flex flex-col gap-1.5">
                                         <label class="text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant">Desktop <span class="text-primary-container font-bold text-[9px] lowercase">(recomendado: 800x600 px - 4:3)</span></label>
                                         <div class="flex gap-2">
-                                            <input type="text" class="flex-grow px-3 py-2 text-xs rounded-lg g-item-img" data-id="${item.id}" value="${item.img || ''}" placeholder="Caminho local ou Base64">
+                                            <input type="text" class="flex-grow px-3 py-2 text-xs rounded-lg g-item-img" data-id="${itemId}" value="${imgDesktop}" placeholder="Endereço da imagem ou use Enviar">
                                             <label class="bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/30 text-primary-container px-3 py-2 rounded-lg text-[10px] font-bold uppercase transition-colors shrink-0 flex items-center gap-1 cursor-pointer">
                                                 <span class="material-symbols-outlined text-sm">upload</span> Enviar
-                                                <input type="file" class="hidden img-upload-trigger" data-target-id="${item.id}" data-type="desktop" accept="image/*">
+                                                <input type="file" class="hidden img-upload-trigger" data-target-id="${itemId}" data-type="desktop" accept="image/*">
                                             </label>
                                         </div>
                                     </div>
                                     <div class="flex flex-col gap-1.5">
                                         <label class="text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant">Mobile (Opcional) <span class="text-primary-container font-bold text-[9px] lowercase">(recomendado: 600x800 px - 3:4)</span></label>
                                         <div class="flex gap-2">
-                                            <input type="text" class="flex-grow px-3 py-2 text-xs rounded-lg g-item-img-mobile" data-id="${item.id}" value="${item.img_mobile || ''}" placeholder="Herda desktop se vazio">
+                                            <input type="text" class="flex-grow px-3 py-2 text-xs rounded-lg g-item-img-mobile" data-id="${itemId}" value="${imgMobile}" placeholder="Herda desktop se vazio">
                                             <label class="bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/30 text-primary-container px-3 py-2 rounded-lg text-[10px] font-bold uppercase transition-colors shrink-0 flex items-center gap-1 cursor-pointer">
                                                 <span class="material-symbols-outlined text-sm">upload</span> Enviar
-                                                <input type="file" class="hidden img-upload-trigger" data-target-id="${item.id}" data-type="mobile" accept="image/*">
+                                                <input type="file" class="hidden img-upload-trigger" data-target-id="${itemId}" data-type="mobile" accept="image/*">
                                             </label>
                                         </div>
                                     </div>
@@ -1815,93 +1763,9 @@
                 });
             });
 
-            document.querySelectorAll('.img-upload-trigger[data-target-id]').forEach(input => {
-                input.addEventListener('change', function(e) {
-                    const id = this.getAttribute('data-target-id');
-                    const type = this.getAttribute('data-type');
-                    const file = e.target.files[0];
-                    if (!file) return;
-
-                    const reader = new FileReader();
-                    reader.onload = function(event) {
-                        const img = new Image();
-                        img.onload = function() {
-                            const canvas = document.createElement('canvas');
-                            const ctx = canvas.getContext('2d');
-                            
-                            const maxW = 800;
-                            const maxH = 800;
-                            let width = img.width;
-                            let height = img.height;
-                            
-                            if (width > maxW || height > maxH) {
-                                if (width > height) {
-                                    height *= maxW / width;
-                                    width = maxW;
-                                } else {
-                                    width *= maxH / height;
-                                    height = maxH;
-                                }
-                            }
-                            
-                            canvas.width = width;
-                            canvas.height = height;
-                            ctx.drawImage(img, 0, 0, width, height);
-                            
-                            let base64;
-                            if (file.type === 'image/webp') {
-                                base64 = canvas.toDataURL('image/webp', 0.8);
-                            } else if (file.type === 'image/png') {
-                                base64 = canvas.toDataURL('image/png');
-                            } else {
-                                base64 = canvas.toDataURL('image/jpeg', 0.7);
-                            }
-                            
-                            const item = currentGalleryData.find(g => g.id === id);
-                            if (item) {
-                                if (type === 'mobile') {
-                                    item.img_mobile = base64;
-                                    hasPendingConfigChanges = true;
-                                    const textInput = document.querySelector(`.g-item-img-mobile[data-id="${id}"]`);
-                                    if (textInput) textInput.value = base64;
-                                    
-                                    const preview = document.getElementById(`preview-mb-${id}`);
-                                    const placeholder = document.getElementById(`placeholder-mb-${id}`);
-                                    if (preview && placeholder) {
-                                        preview.src = base64;
-                                        preview.classList.remove('hidden');
-                                        placeholder.classList.add('hidden');
-                                    }
-                                } else {
-                                    item.img = base64;
-                                    hasPendingConfigChanges = true;
-                                    const textInput = document.querySelector(`.g-item-img[data-id="${id}"]`);
-                                    if (textInput) textInput.value = base64;
-                                    
-                                    const preview = document.getElementById(`preview-dt-${id}`);
-                                    const placeholder = document.getElementById(`placeholder-dt-${id}`);
-                                    if (preview && placeholder) {
-                                        preview.src = base64;
-                                        preview.classList.remove('hidden');
-                                        placeholder.classList.add('hidden');
-                                    }
-                                    
-                                    const mobInput = document.querySelector(`.g-item-img-mobile[data-id="${id}"]`);
-                                    if (mobInput && mobInput.value.trim() === '') {
-                                        const previewMb = document.getElementById(`preview-mb-${id}`);
-                                        const placeholderMb = document.getElementById(`placeholder-mb-${id}`);
-                                        if (previewMb && placeholderMb) {
-                                            previewMb.src = base64;
-                                            previewMb.classList.remove('hidden');
-                                            placeholderMb.classList.add('hidden');
-                                        }
-                                    }
-                                }
-                            }
-                        };
-                        img.src = event.target.result;
-                    };
-                    reader.readAsDataURL(file);
+            document.querySelectorAll('[data-delete-id]').forEach(button => {
+                button.addEventListener('click', () => {
+                    if (confirm('Excluir esta foto da galeria?')) deleteGalleryItem(button.dataset.deleteId);
                 });
             });
         }
@@ -1916,14 +1780,174 @@
                 desc: ''
             };
             currentGalleryData.push(newItem);
-            hasPendingConfigChanges = true;
+            markPendingChanges();
             renderAdminGallery();
         }
 
         function deleteGalleryItem(id) {
             currentGalleryData = currentGalleryData.filter(item => item.id !== id);
-            hasPendingConfigChanges = true;
+            markPendingChanges();
             renderAdminGallery();
+        }
+
+        // SCRIPTS PERSONALIZADOS (validação definitiva no servidor)
+        const MAX_SCRIPTS = 20;
+        const MAX_SCRIPTS_BYTES = 100 * 1024;
+
+        function updateScriptsCount() {
+            const bytes = currentScripts.reduce((total, item) => total + new TextEncoder().encode(item.code || '').length, 0);
+            const active = currentScripts.filter(item => item.enabled).length;
+            const status = document.getElementById('scripts-count');
+            status.textContent = `${active} de ${currentScripts.length} script(s) ativo(s) · ${(bytes / 1024).toFixed(1)} de ${MAX_SCRIPTS_BYTES / 1024} KB`;
+            status.style.color = bytes > MAX_SCRIPTS_BYTES ? '#ffb4ab' : '';
+        }
+
+        function renderScripts() {
+            const list = document.getElementById('scripts-list');
+            list.replaceChildren();
+            if (currentScripts.length === 0) {
+                const empty = document.createElement('p');
+                empty.className = 'text-xs text-on-surface-variant font-light';
+                empty.textContent = 'Nenhum script cadastrado. Clique em "Adicionar script" para começar.';
+                list.append(empty);
+            }
+            currentScripts.forEach((script, index) => {
+                const card = document.createElement('div');
+                card.className = 'bg-surface-container border border-outline-variant/20 rounded-xl p-5 flex flex-col gap-4';
+                card.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <label class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-on-surface">
+                            <input type="checkbox" data-field="enabled"> Ativo no site
+                        </label>
+                        <div class="flex gap-2">
+                            <button type="button" data-action="up" class="bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/30 text-on-surface px-3 py-2 rounded-lg text-[10px] font-bold uppercase">Subir</button>
+                            <button type="button" data-action="down" class="bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/30 text-on-surface px-3 py-2 rounded-lg text-[10px] font-bold uppercase">Descer</button>
+                            <button type="button" data-action="delete" class="bg-error/10 border border-error/30 text-error px-3 py-2 rounded-lg text-[10px] font-bold uppercase">Excluir</button>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Nome</label>
+                        <input type="text" data-field="name" maxlength="80" class="w-full px-4 py-3 rounded-lg text-sm" placeholder="Ex.: Pixel da Meta">
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">Código</label>
+                        <textarea data-field="code" rows="8" spellcheck="false" class="w-full px-4 py-3 rounded-lg text-sm" style="font-family: monospace; resize: vertical;" placeholder="Cole o código completo, incluindo a tag &lt;script&gt;"></textarea>
+                    </div>`;
+                card.querySelectorAll('[data-field]').forEach((field, position) => {
+                    const key = field.dataset.field;
+                    field.id = `script-${index}-${key}`;
+                    if (key === 'enabled') field.checked = script.enabled === true;
+                    else field.value = script[key] || '';
+                    if (position > 0) field.previousElementSibling.htmlFor = field.id;
+                    field.addEventListener('input', () => {
+                        script[key] = key === 'enabled' ? field.checked : field.value;
+                        updateScriptsCount();
+                    });
+                });
+                card.querySelector('[data-action="up"]').disabled = index === 0;
+                card.querySelector('[data-action="down"]').disabled = index === currentScripts.length - 1;
+                card.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => {
+                    const action = button.dataset.action;
+                    if (action === 'delete') {
+                        if (!confirm(`Excluir o script "${script.name || 'sem nome'}"?`)) return;
+                        currentScripts.splice(index, 1);
+                    } else {
+                        const target = index + (action === 'up' ? -1 : 1);
+                        [currentScripts[index], currentScripts[target]] = [currentScripts[target], currentScripts[index]];
+                    }
+                    markPendingChanges();
+                    renderScripts();
+                }));
+                list.append(card);
+            });
+            updateScriptsCount();
+        }
+
+        // Checagem rápida para apontar o item certo antes de enviar.
+        function findScriptProblem() {
+            let bytes = 0;
+            for (const [index, script] of currentScripts.entries()) {
+                const label = script.name && script.name.trim() ? `"${script.name.trim()}"` : `número ${index + 1}`;
+                const code = script.code || '';
+                bytes += new TextEncoder().encode(code).length;
+                if (!script.name || !script.name.trim()) return `Dê um nome ao script ${label}.`;
+                if (!code.trim()) return `O script ${label} está sem código.`;
+                if (/<\/(body|html)\s*>/i.test(code)) return `Remova </body> ou </html> do script ${label}.`;
+                if (!/<[a-z!]/i.test(code)) return `O script ${label} precisa incluir a tag <script>. Sem ela, o código apareceria como texto no site.`;
+            }
+            return bytes > MAX_SCRIPTS_BYTES ? 'Os scripts somam mais de 100 KB. Reduza o conteúdo antes de salvar.' : '';
+        }
+
+        document.getElementById('script-add-btn').addEventListener('click', () => {
+            if (currentScripts.length >= MAX_SCRIPTS) {
+                alert(`O limite é de ${MAX_SCRIPTS} scripts.`);
+                return;
+            }
+            currentScripts.push({ id: `script-${Date.now()}`, name: '', code: '', enabled: true });
+            markPendingChanges();
+            renderScripts();
+            document.getElementById(`script-${currentScripts.length - 1}-name`).focus();
+        });
+
+        // Aviso, sem bloquear: WhatsApp de telefone fixo também tem 12 dígitos com o 55.
+        function updateWhatsappWarning() {
+            const digits = document.getElementById('g-whatsapp').value.replace(/\D/g, '');
+            const suspicious = digits.length > 0 && (!digits.startsWith('55') || digits.length !== 13);
+            document.getElementById('g-whatsapp-warning').classList.toggle('hidden', !suspicious);
+        }
+        document.getElementById('g-whatsapp').addEventListener('input', updateWhatsappWarning);
+
+        const GALLERY_CATEGORIES = ['cortes', 'clientes', 'interno', 'externo', 'equipe'];
+        const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+        const isHexColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+        const toText = value => (['string', 'number'].includes(typeof value) ? String(value) : '');
+
+        // Devolve uma cópia completa e válida. Nada da tela muda antes de ela ficar pronta,
+        // para um arquivo com erro não deixar o formulário pela metade.
+        function normalizeConfig(data) {
+            const complete = migrateGalleryFormat(structuredClone(data));
+            // Campo ausente fica vazio. Completar com o modelo publicaria telefone, endereço e nota
+            // fictícios no site de uma barbearia real. Só cor e opacidade precisam de um padrão.
+            ['general', 'hero', 'about', 'location', 'services_section', 'team_section', 'buttons'].forEach(section => {
+                const saved = isPlainObject(complete[section]) ? complete[section] : {};
+                complete[section] = { ...saved };
+                Object.entries(DEFAULT_CONFIG[section]).forEach(([key, example]) => {
+                    if (!Array.isArray(example)) complete[section][key] = toText(saved[key]);
+                });
+            });
+            if (!complete.hero.bg_opacity) complete.hero.bg_opacity = '25';
+            ['seo', 'robots', 'integrations'].forEach(section => {
+                if (!isPlainObject(complete[section])) complete[section] = {};
+            });
+            const colors = isPlainObject(complete.colors) ? complete.colors : {};
+            complete.colors = { ...colors };
+            Object.entries(DEFAULT_CONFIG.colors).forEach(([key, fallback]) => {
+                if (!isHexColor(colors[key])) complete.colors[key] = fallback;
+            });
+            ['problems', 'solutions'].forEach(key => {
+                complete.about[key] = (Array.isArray(complete.about[key]) ? complete.about[key] : []).map(toText);
+            });
+            const services = Array.isArray(complete.services) ? complete.services : [];
+            complete.services = DEFAULT_CONFIG.services.map((_example, index) => {
+                const service = isPlainObject(services[index]) ? services[index] : {};
+                return { ...service, name: toText(service.name), desc: toText(service.desc), price: toText(service.price) };
+            });
+
+            const usedIds = new Set();
+            complete.gallery = (Array.isArray(complete.gallery) ? complete.gallery : []).filter(isPlainObject).map((item, index) => {
+                const category = GALLERY_CATEGORIES.includes(item.category) ? item.category : 'cortes';
+                let id = toText(item.id);
+                if (!id || usedIds.has(id)) id = `${category}-${index}-${Date.now()}`;
+                usedIds.add(id);
+                return { ...item, id, category, img: toText(item.img), img_mobile: toText(item.img_mobile), title: toText(item.title), desc: toText(item.desc) };
+            });
+            complete.custom_scripts = (Array.isArray(complete.custom_scripts) ? complete.custom_scripts : []).filter(isPlainObject).map((script, index) => ({
+                id: toText(script.id) || `script-${index}-${Date.now()}`,
+                name: toText(script.name),
+                code: toText(script.code),
+                enabled: script.enabled === true
+            }));
+            return complete;
         }
 
         // FUNÇÃO PARA PREENCHER CAMPOS DO FORMULÁRIO DE CONFIGURAÇÃO
@@ -1931,13 +1955,16 @@
             if (!data) return;
             
             // Normaliza o formato da galeria
-            data = migrateGalleryFormat(data);
+            data = normalizeConfig(data);
             currentConfigData = data;
             currentGalleryData = data.gallery || [];
             renderAdminGallery();
+            currentScripts = data.custom_scripts.map(script => ({ ...script }));
+            renderScripts();
             // Geral
             document.getElementById('g-name').value = data.general.name;
             document.getElementById('g-whatsapp').value = data.general.whatsapp;
+            updateWhatsappWarning();
             document.getElementById('g-rating').value = data.general.google_rating;
             document.getElementById('g-reviews').value = data.general.google_reviews_count;
             document.getElementById('g-logo').value = data.general.logo_url || '';
@@ -1966,8 +1993,8 @@
             document.getElementById('h-bg-opacity-val').innerText = opacityVal + '%';
             
             // Sobre
-            document.getElementById('s-section-title').value = data.about.section_title || DEFAULT_CONFIG.about.section_title;
-            document.getElementById('s-section-subtitle').value = data.about.section_subtitle || DEFAULT_CONFIG.about.section_subtitle;
+            document.getElementById('s-section-title').value = data.about.section_title;
+            document.getElementById('s-section-subtitle').value = data.about.section_subtitle;
             document.getElementById('s-p-title').value = data.about.problem_title;
             document.getElementById('s-p-item-0').value = data.about.problems[0] || '';
             document.getElementById('s-p-item-1').value = data.about.problems[1] || '';
@@ -1980,9 +2007,9 @@
             document.getElementById('s-s-item-2').value = data.about.solutions[2] || '';
             document.getElementById('s-s-item-3').value = data.about.solutions[3] || '';
             
-            const servicesSection = data.services_section || DEFAULT_CONFIG.services_section;
-            document.getElementById('services-section-title-input').value = servicesSection.title || DEFAULT_CONFIG.services_section.title;
-            document.getElementById('services-section-subtitle-input').value = servicesSection.subtitle || DEFAULT_CONFIG.services_section.subtitle;
+            const servicesSection = data.services_section;
+            document.getElementById('services-section-title-input').value = servicesSection.title;
+            document.getElementById('services-section-subtitle-input').value = servicesSection.subtitle;
 
             // Serviços
             for (let i = 0; i < 3; i++) {
@@ -2001,7 +2028,7 @@
             document.getElementById('l-iframe').value = data.location.map_iframe;
 
             // SEO
-            const seoConfig = data.seo || DEFAULT_CONFIG.seo;
+            const seoConfig = data.seo;
             document.getElementById('seo-title').value = seoConfig.title || '';
             document.getElementById('seo-description').value = seoConfig.description || '';
             document.getElementById('seo-canonical').value = seoConfig.canonical_url || '';
@@ -2024,8 +2051,8 @@
             
             // Integrações
             document.getElementById('i-gtm').value = data.integrations ? (data.integrations.gtm_id || '') : '';
-            document.getElementById('i-webhook').value = data.integrations ? (data.integrations.webhook_url || '') : '';
-            document.getElementById('i-places-key').value = data.integrations ? (data.integrations.places_key || '') : '';
+            document.getElementById('i-places-key').value = '';
+            document.getElementById('i-places-key-clear').checked = false;
             document.getElementById('i-places-id').value = data.integrations ? (data.integrations.places_id || '') : '';
 
             // Botões do Site
@@ -2039,55 +2066,73 @@
                 document.getElementById('b-loc-directions').value = data.buttons.loc_directions || '';
                 document.getElementById('b-loc-reception').value = data.buttons.loc_reception || '';
                 document.getElementById('b-cta-footer').value = data.buttons.cta_footer || '';
-            } else if (DEFAULT_CONFIG.buttons) {
-                document.getElementById('b-nav-reservar').value = DEFAULT_CONFIG.buttons.nav_reservar;
-                document.getElementById('b-hero-primary').value = DEFAULT_CONFIG.buttons.hero_primary;
-                document.getElementById('b-hero-secondary').value = DEFAULT_CONFIG.buttons.hero_secondary;
-                document.getElementById('b-serv-0').value = DEFAULT_CONFIG.buttons.serv_0;
-                document.getElementById('b-serv-1').value = DEFAULT_CONFIG.buttons.serv_1;
-                document.getElementById('b-serv-2').value = DEFAULT_CONFIG.buttons.serv_2;
-                document.getElementById('b-loc-directions').value = DEFAULT_CONFIG.buttons.loc_directions;
-                document.getElementById('b-loc-reception').value = DEFAULT_CONFIG.buttons.loc_reception;
-                document.getElementById('b-cta-footer').value = DEFAULT_CONFIG.buttons.cta_footer;
             }
 
             // Equipe (Mestres da Navalha)
-            const teamSec = data.team_section || DEFAULT_CONFIG.team_section;
-            document.getElementById('eq-section-title').value = teamSec.title || DEFAULT_CONFIG.team_section.title;
-            document.getElementById('eq-section-subtitle').value = teamSec.subtitle || DEFAULT_CONFIG.team_section.subtitle;
-            document.getElementById('eq-wa-message-template').value = teamSec.wa_message_template || DEFAULT_CONFIG.team_section.wa_message_template;
+            const teamSec = data.team_section;
+            document.getElementById('eq-section-title').value = teamSec.title;
+            document.getElementById('eq-section-subtitle').value = teamSec.subtitle;
+            document.getElementById('eq-wa-message-template').value = teamSec.wa_message_template;
         }
 
-        // CARREGAR E PREENCHER CONFIGURAÇÕES ATUAIS (HÍBRIDO: LOCAL + NUVEM)
-        function loadCurrentConfig() {
+        function updatePlacesKeyStatus(hasKey) {
+            document.getElementById('i-places-key').placeholder = hasKey ? 'Chave salva. Deixe em branco para manter.' : 'AIzaSy... (Chave de API do Google Cloud)';
+            document.getElementById('i-places-key-status').textContent = hasKey
+                ? 'Há uma chave salva. Por segurança, ela não é exibida. Preencha só para trocar.'
+                : 'Nenhuma chave salva no painel. Informe uma chave com acesso à "Places API".';
+        }
+
+        function setSaveEnabled(enabled, label = 'Salvar Alterações') {
+            const button = document.getElementById('save-btn');
+            button.disabled = !enabled;
+            button.textContent = label;
+            button.style.opacity = enabled ? '' : '0.6';
+        }
+
+        // CARREGAR CONFIGURAÇÃO ATUAL
+        // Salvar só é liberado após a leitura da nuvem, para nunca gravar dados velhos por cima.
+        async function loadCurrentConfig() {
             const requestId = ++configLoadRequest;
             hasPendingConfigChanges = false;
-            // Fase 1: Carrega imediatamente do localStorage para resposta rápida
-            let config = localStorage.getItem('elegance_barber_config');
-            if (!config) {
-                config = JSON.stringify(DEFAULT_CONFIG);
-                localStorage.setItem('elegance_barber_config', config);
+            configLoaded = false;
+            setSaveEnabled(false, 'Carregando...');
+            // Versões antigas do painel guardavam chaves neste navegador.
+            localStorage.removeItem('elegance_barber_config');
+            try {
+                const response = await fetch('/api/admin-config', { headers: getAdminHeaders(), cache: 'no-store' });
+                if (response.status === 401) {
+                    handleExpiredSession();
+                    return;
+                }
+                const data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.error || 'Resposta inválida do servidor.');
+                if (requestId !== configLoadRequest) return;
+                populateFormFields(data.config || structuredClone(DEFAULT_CONFIG));
+                configVersion = data.version || '';
+                lastSavedConfig = JSON.stringify(currentConfigData, null, 2);
+                updatePlacesKeyStatus(data.has_places_key === true);
+                hasPendingConfigChanges = false;
+                configLoaded = true;
+                setSaveEnabled(true);
+            } catch (error) {
+                if (requestId !== configLoadRequest) return;
+                console.error('Erro ao carregar a configuração:', error);
+                setSaveEnabled(false, 'Indisponível');
+                if (confirm(`Não foi possível carregar os dados do site.\n\n${error.message}\n\nTentar de novo?`)) loadCurrentConfig();
             }
-            const localData = JSON.parse(config);
-            populateFormFields(localData);
-
-            // Fase 2: Carrega a versão mais atual diretamente da nuvem (Vercel KV)
-            fetch('/api/get-config')
-                .then(response => response.json())
-                .then(data => {
-                    if (requestId === configLoadRequest && !hasPendingConfigChanges && data && data.success && data.config) {
-                        populateFormFields(data.config);
-                        localStorage.setItem('elegance_barber_config', JSON.stringify(data.config));
-                    }
-                })
-                .catch(err => {
-                    console.warn("Erro ao buscar configuração remota do Vercel KV no painel:", err);
-                });
         }
 
         // SALVAR ALTERAÇÕES
         document.getElementById('config-form').addEventListener('submit', (e) => {
             e.preventDefault();
+            if (!configLoaded) return;
+
+            const scriptProblem = findScriptProblem();
+            if (scriptProblem) {
+                document.querySelector('[data-tab="scripts"]').click();
+                alert(scriptProblem);
+                return;
+            }
 
             const robotsTxt = document.getElementById('seo-robots').value.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
             const robotsBytes = new TextEncoder().encode(robotsTxt).length;
@@ -2195,11 +2240,11 @@
                     txt: robotsTxt
                 },
                 integrations: {
-                    gtm_id: document.getElementById('i-gtm').value,
-                    webhook_url: document.getElementById('i-webhook').value,
-                    places_key: document.getElementById('i-places-key').value,
-                    places_id: document.getElementById('i-places-id').value
+                    ...(currentConfigData.integrations || {}),
+                    gtm_id: document.getElementById('i-gtm').value.trim(),
+                    places_id: document.getElementById('i-places-id').value.trim()
                 },
+                custom_scripts: currentScripts,
                 buttons: {
                     nav_reservar: document.getElementById('b-nav-reservar').value,
                     hero_primary: document.getElementById('b-hero-primary').value,
@@ -2218,52 +2263,68 @@
                 }
             };
             delete newConfig.seo.robots_txt;
-            currentConfigData = newConfig;
-            
+            // A chave só segue quando foi digitada; vazia, o servidor mantém a que está salva.
+            const typedPlacesKey = document.getElementById('i-places-key').value.trim();
+            delete newConfig.integrations.places_key;
+            // Backups antigos ainda podem trazer o webhook, que saiu do projeto.
+            delete newConfig.integrations.webhook_url;
+            if (document.getElementById('i-places-key-clear').checked) newConfig.integrations.places_key_clear = true;
+            else if (typedPlacesKey) newConfig.integrations.places_key = typedPlacesKey;
+
+            saveConfig(newConfig);
+        });
+
+        async function saveConfig(newConfig) {
+            const revision = configRevision;
+            setSaveEnabled(false, 'Salvando...');
+            let data;
             try {
-                localStorage.setItem('elegance_barber_config', JSON.stringify(newConfig));
-            } catch (e) {
-                console.error("Erro ao gravar no LocalStorage:", e);
-                if (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED') {
-                    alert("Atenção: Limite de armazenamento do navegador excedido!\n\nAs novas alterações não puderam ser salvas localmente porque as imagens carregadas em Base64 ocuparam todo o espaço disponível de 5MB.\n\nPor favor, reduza a resolução ou o peso das imagens na aba Galeria/Logo e tente novamente.");
+                const response = await fetch('/api/save-config', {
+                    method: 'POST',
+                    headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ config: newConfig, base_version: configVersion })
+                });
+                if (response.status === 401) {
+                    markPendingChanges();
+                    handleExpiredSession();
+                    setSaveEnabled(true);
                     return;
                 }
-            }
-            showToast("Salvo localmente! Sincronizando com a nuvem...");
-            
-            // Fase 2: Sincroniza as alterações com o Supabase usando a sessão do painel.
-            const adminToken = sessionStorage.getItem('elegance_admin_token');
-            if (!adminToken) {
-                alert('As alterações foram salvas apenas localmente porque sua sessão administrativa expirou. Entre novamente para sincronizar.');
+                if (response.status === 413) throw new Error('O conteúdo ficou grande demais. Reenvie as fotos mais pesadas pelo botão Enviar.');
+                data = await response.json();
+                if (response.status === 409) {
+                    setSaveEnabled(true);
+                    if (confirm('Outra aba ou pessoa salvou o painel depois que você abriu esta tela. Nada foi gravado, para não apagar o trabalho dela.\n\nRecarregar agora? As suas edições desta tela serão descartadas. Clique em Cancelar para copiá-las antes.')) loadCurrentConfig();
+                    return;
+                }
+                if (!response.ok || !data.success) throw new Error((data.errors || [data.error || 'Erro desconhecido.']).join('\n'));
+            } catch (error) {
+                console.error('Erro ao salvar:', error);
+                alert(`Não foi possível confirmar o salvamento. As alterações continuam na tela.\n\n${error.message}`);
+                setSaveEnabled(true);
                 return;
             }
 
-            fetch('/api/save-config', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${adminToken}`
-                },
-                body: JSON.stringify({ config: newConfig })
-            })
-            .then(async response => ({ response, data: await response.json() }))
-            .then(({ response, data }) => {
-                if (data && data.success) {
+            // Daqui em diante já está gravado: falha ao redesenhar a tela não é falha ao salvar.
+            configVersion = data.version || configVersion;
+            setSaveEnabled(true);
+            try {
+                const saved = normalizeConfig(data.config || newConfig);
+                lastSavedConfig = JSON.stringify(saved, null, 2);
+                // Se o usuário continuou editando durante o envio, não sobrescreve o que ele digitou.
+                if (revision === configRevision) {
+                    populateFormFields(saved);
                     hasPendingConfigChanges = false;
-                    showToast("Alterações sincronizadas na nuvem com sucesso!");
-                } else {
-                    if (response.status === 401) {
-                        sessionStorage.removeItem('elegance_session');
-                        sessionStorage.removeItem('elegance_admin_token');
-                    }
-                    alert(`Atenção: As alterações foram salvas localmente neste navegador, mas não puderam ser gravadas na nuvem.\n\nDetalhes do erro: ${data.error || 'Desconhecido'}`);
                 }
-            })
-            .catch(err => {
-                console.error("Erro de conexão ao salvar no Supabase:", err);
-                alert("Atenção: As edições foram gravadas localmente, mas não puderam ser sincronizadas com o servidor devido a uma falha de conexão.");
-            });
-        });
+                if (typeof data.has_places_key === 'boolean') updatePlacesKeyStatus(data.has_places_key);
+                else if (newConfig.integrations.places_key_clear) updatePlacesKeyStatus(false);
+                else if (newConfig.integrations.places_key) updatePlacesKeyStatus(true);
+                showToast('Alterações salvas. O site é atualizado em até alguns minutos.');
+            } catch (error) {
+                console.error('Gravado, mas a tela não foi atualizada:', error);
+                alert('As alterações foram salvas, mas a tela não pôde ser atualizada. Recarregue a página.');
+            }
+        }
 
         // EVENTO CANCELAR
         document.getElementById('cancel-btn').addEventListener('click', () => {
@@ -2271,18 +2332,60 @@
             showToast("As edições pendentes foram descartadas.");
         });
 
-        // EXPORTAR CONFIGURAÇÃO (JSON)
+        // EXPORTAR CONFIGURAÇÃO (JSON): última versão carregada ou salva, sem a chave do Google.
         document.getElementById('export-btn').addEventListener('click', () => {
-            const dataStr = localStorage.getItem('elegance_barber_config') || JSON.stringify(DEFAULT_CONFIG);
-            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
-            
-            const exportFileDefaultName = 'backup_elegance_barber.json';
-            
-            const linkElement = document.createElement('a');
-            linkElement.setAttribute('href', dataUri);
-            linkElement.setAttribute('download', exportFileDefaultName);
-            linkElement.click();
+            if (!configLoaded) return;
+            if (hasPendingConfigChanges) alert('O backup traz a última versão salva. As alterações pendentes não entram.');
+            const url = URL.createObjectURL(new Blob([lastSavedConfig], { type: 'application/json' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `backup-site-${new Date().toISOString().slice(0, 10)}.json`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         });
+
+        // Junta o backup com o que está na tela: seção ausente no arquivo mantém o valor atual.
+        function prepareImport(backup) {
+            const hasGallery = Array.isArray(backup.gallery) || ['gallery_interno', 'gallery_externo', 'gallery_clientes'].some(key => backup[key] && backup[key].length > 0);
+            const imported = hasGallery ? migrateGalleryFormat(structuredClone(backup)) : structuredClone(backup);
+            if (!hasGallery) delete imported.gallery;
+            Object.keys(imported.colors).forEach(key => {
+                if (!isHexColor(imported.colors[key])) delete imported.colors[key];
+            });
+            const legacyRobots = isPlainObject(imported.seo) ? imported.seo.robots_txt : undefined;
+            if (!isPlainObject(imported.robots) && typeof legacyRobots === 'string') imported.robots = { txt: legacyRobots };
+
+            const current = { ...currentConfigData, custom_scripts: currentScripts };
+            const merged = { ...current };
+            const kept = [];
+            const labels = { hero: 'topo', about: 'sobre', location: 'localização', gallery: 'galeria', seo: 'SEO', robots: 'robots.txt', buttons: 'botões', team_section: 'equipe', services_section: 'títulos dos serviços', custom_scripts: 'scripts', integrations: 'integrações' };
+            Object.entries(imported).forEach(([key, value]) => {
+                if (isPlainObject(value)) merged[key] = { ...(isPlainObject(current[key]) ? current[key] : {}), ...value };
+                else if (Array.isArray(value) || !isPlainObject(current[key])) merged[key] = value;
+            });
+            Object.entries(labels).forEach(([key, label]) => {
+                const valid = ['gallery', 'custom_scripts'].includes(key) ? Array.isArray(imported[key]) : isPlainObject(imported[key]);
+                if (valid) return;
+                kept.push(label);
+                merged[key] = current[key];
+            });
+
+            // A chave do Google e o webhook nunca vêm do arquivo.
+            const integrations = { ...(merged.integrations || {}) };
+            ['places_key', 'places_key_clear', 'webhook_url'].forEach(key => delete integrations[key]);
+            merged.integrations = integrations;
+
+            const config = normalizeConfig(merged);
+            const notes = [];
+            if (hasPendingConfigChanges) notes.push('• As alterações que você ainda não salvou serão substituídas.');
+            const currentGtm = toText((current.integrations || {}).gtm_id) || 'nenhum';
+            const newGtm = toText(integrations.gtm_id) || 'nenhum';
+            if (currentGtm !== newGtm) notes.push(`• ATENÇÃO: o Google Tag Manager muda de ${currentGtm} para ${newGtm}. Ele pode executar qualquer código no site.`);
+            if (JSON.stringify(config.custom_scripts) !== JSON.stringify(currentScripts)) notes.push(`• ATENÇÃO: os scripts do site mudam (${currentScripts.length} agora, ${config.custom_scripts.length} no backup). Continue só se confia na origem do arquivo.`);
+            notes.push(`• Fotos na galeria: ${currentGalleryData.length} agora, ${config.gallery.length} depois.`);
+            if (kept.length > 0) notes.push(`• Não estão no arquivo e serão mantidos: ${kept.join(', ')}.`);
+            return { config, notes };
+        }
 
         // IMPORTAR CONFIGURAÇÃO (JSON)
         document.getElementById('import-btn').addEventListener('change', (e) => {
@@ -2290,60 +2393,45 @@
             fileReader.onload = function(event) {
                 try {
                     const parsedData = JSON.parse(event.target.result);
-                    // Validação de estrutura básica
-                    if (parsedData.general && parsedData.colors && parsedData.services) {
-                        if (!parsedData.robots || typeof parsedData.robots.txt !== 'string') {
-                            const legacyRobots = parsedData.seo && typeof parsedData.seo.robots_txt === 'string'
-                                ? parsedData.seo.robots_txt
-                                : robotsTextarea.value;
-                            parsedData.robots = {
-                                ...(parsedData.robots || {}),
-                                txt: legacyRobots
-                            };
-                        }
-                        try {
-                            localStorage.setItem('elegance_barber_config', JSON.stringify(parsedData));
-                        } catch (e) {
-                            console.error("Erro de cota ao importar:", e);
-                            if (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED') {
-                                alert("Atenção: Não foi possível restaurar o backup porque os dados excedem o limite de 5MB do navegador.");
-                                return;
-                            }
-                        }
-                        populateFormFields(parsedData);
-                        showToast("Backup carregado. Clique em Salvar Alterações para sincronizar com a nuvem.");
-                    } else {
-                        alert("Erro: Arquivo JSON de backup inválido.");
+                    if (!isPlainObject(parsedData) || !['general', 'colors'].every(key => isPlainObject(parsedData[key])) || !Array.isArray(parsedData.services)) {
+                        alert('Este arquivo não é um backup válido do painel.');
+                        return;
                     }
+                    const { config, notes } = prepareImport(parsedData);
+                    if (!confirm(`Carregar este backup na tela?\n\n${notes.join('\n')}\n\nNada muda no site até você clicar em Salvar Alterações.`)) return;
+                    populateFormFields(config);
+                    markPendingChanges();
+                    showToast('Backup carregado na tela. Clique em Salvar Alterações para publicar.');
                 } catch (err) {
                     alert("Erro ao ler o arquivo de backup.");
                 }
             };
+            if (!configLoaded) return;
             if (e.target.files.length > 0) {
                 fileReader.readAsText(e.target.files[0]);
+                e.target.value = '';
             }
         });
 
-        // FACTORY RESET (RESETAR)
+        // FACTORY RESET: só preenche a tela. Integrações, SEO, robots.txt e scripts são mantidos.
         document.getElementById('reset-btn').addEventListener('click', () => {
-            if (confirm("Tem certeza que deseja resetar todas as configurações para o padrão original de fábrica? Isso apagará todas as edições locais.")) {
-                try {
-                    localStorage.setItem('elegance_barber_config', JSON.stringify(DEFAULT_CONFIG));
-                } catch (e) {
-                    console.error("Erro ao resetar configs:", e);
-                }
-                loadCurrentConfig();
-                showToast("Configurações resetadas para o padrão de fábrica.");
-            }
+            if (!configLoaded) return;
+            if (!confirm('Preencher a tela com os textos e fotos de exemplo?\n\nNada muda no site até você clicar em Salvar Alterações. Integrações, SEO, robots.txt e scripts são mantidos.')) return;
+            const { integrations, seo, robots } = currentConfigData;
+            populateFormFields({ ...structuredClone(DEFAULT_CONFIG), integrations, seo, robots, custom_scripts: currentScripts });
+            markPendingChanges();
+            showToast('Modelo de exemplo carregado na tela. Salve para publicar ou cancele para desfazer.');
         });
 
         // FUNÇÃO DE MOSTRAR NOTIFICAÇÃO (TOAST)
+        let toastTimer;
         function showToast(msg) {
+            clearTimeout(toastTimer);
             const toast = document.getElementById('toast');
             document.getElementById('toast-msg').innerText = msg;
             toast.classList.remove('translate-x-full');
             
-            setTimeout(() => {
+            toastTimer = setTimeout(() => {
                 toast.classList.add('translate-x-full');
             }, 4000);
         }
@@ -2358,54 +2446,11 @@
             }
         });
 
-        // TESTAR DISPARO DE WEBHOOK
-        document.getElementById('test-webhook-btn').addEventListener('click', async () => {
-            const webhookUrl = document.getElementById('i-webhook').value;
-            if (!webhookUrl || webhookUrl.trim() === '') {
-                alert("Por favor, insira uma URL de Webhook válida primeiro.");
-                return;
-            }
-            
-            const testBtn = document.getElementById('test-webhook-btn');
-            testBtn.disabled = true;
-            testBtn.innerText = "Enviando...";
-            
-            const payload = {
-                event: "test_connection",
-                timestamp: new Date().toISOString(),
-                barber_name: document.getElementById('g-name').value || "Elegance Premium",
-                message: "Este é um disparo de teste do seu Painel de Personalização da Barbearia!"
-            };
-            
-            try {
-                const response = await fetch(webhookUrl, {
-                    method: 'POST',
-                    mode: 'no-cors', // Evita erros de CORS
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
-                
-                showToast("Disparo de teste efetuado com sucesso!");
-            } catch (err) {
-                console.error("Erro no teste de webhook:", err);
-                alert("O disparo foi efetuado! Note que se o servidor de webhook não retornar cabeçalhos CORS, o navegador pode acusar um erro, mas a requisição é transmitida.");
-            } finally {
-                testBtn.disabled = false;
-                testBtn.innerHTML = '<span class="material-symbols-outlined text-base">send</span> Testar';
-            }
-        });
-
         // TESTAR CONEXÃO COM GOOGLE PLACES API (Via Vercel Serverless Function)
         document.getElementById('test-places-btn').addEventListener('click', async () => {
             const apiKey = document.getElementById('i-places-key').value.trim();
             const placeId = document.getElementById('i-places-id').value.trim();
             
-            if (!apiKey || apiKey === '') {
-                alert("Por favor, insira a sua Google Places API Key.");
-                return;
-            }
             if (!placeId || placeId === '') {
                 alert("Por favor, insira o Google Place ID do seu estabelecimento.");
                 return;
@@ -2419,11 +2464,13 @@
             try {
                 const response = await fetch('/api/places', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ apiKey, placeId })
+                    headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify(apiKey ? { apiKey, placeId } : { placeId })
                 });
+                if (response.status === 401) {
+                    handleExpiredSession();
+                    return;
+                }
                 
                 const data = await response.json();
                 
@@ -2441,6 +2488,7 @@
                     if (data.user_ratings_total) {
                         document.getElementById('g-reviews').value = data.user_ratings_total.toString();
                     }
+                    markPendingChanges();
                 } else {
                     alert(`Erro na validação da Places API via Servidor!\n\nDetalhes do Erro: ${data.error || 'Erro desconhecido.'}\n\nVerifique se as chaves informadas estao corretas e ativas no Google Cloud Console.`);
                 }
@@ -2453,101 +2501,83 @@
             }
         });
 
-        // MOTOR DE UPLOAD E COMPRESSÃO DE IMAGENS EM BASE64 VIA CANVAS (DELEGAÇÃO DE EVENTOS)
-        function handleImageUploadEvent(event) {
+        // ENVIO DE IMAGENS: reduz no navegador e guarda no Storage; a configuração fica só com o endereço.
+        const MAX_UPLOAD_BYTES = 1500 * 1024;
+
+        async function compressImage(file, maxDimension) {
+            const objectUrl = URL.createObjectURL(file);
+            try {
+                const image = new Image();
+                image.src = objectUrl;
+                await image.decode().catch(() => { throw new Error('Não foi possível ler esta imagem. Use JPEG, PNG ou WebP.'); });
+                const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+
+                const attempts = [0.82, 0.7, 0.55].map(quality => ['image/webp', quality]);
+                // Navegadores sem WebP devolvem PNG: mantém PNG para logos e usa JPEG para fotos.
+                if (!canvas.toDataURL('image/webp').startsWith('data:image/webp')) {
+                    attempts.splice(0, attempts.length, ...(file.type === 'image/png' ? [['image/png']] : []), ['image/jpeg', 0.8], ['image/jpeg', 0.6]);
+                }
+                for (const [type, quality] of attempts) {
+                    const dataUrl = canvas.toDataURL(type, quality);
+                    if ((dataUrl.length - dataUrl.indexOf(',') - 1) * 3 / 4 <= MAX_UPLOAD_BYTES) return dataUrl;
+                }
+                throw new Error('A imagem continua acima de 1,5 MB. Escolha uma versão menor.');
+            } finally {
+                URL.revokeObjectURL(objectUrl);
+            }
+        }
+
+        async function handleImageUploadEvent(event) {
             const trigger = event.target;
             if (!trigger.classList || !trigger.classList.contains('img-upload-trigger')) return;
-            
             const file = trigger.files[0];
             if (!file) return;
-            
             if (!file.type.startsWith('image/')) {
                 alert('Por favor, selecione apenas arquivos de imagem.');
                 return;
             }
-            
-            const targetInputId = trigger.getAttribute('data-target');
-            const targetInput = document.getElementById(targetInputId);
-            if (!targetInput) return;
-            
-            // Feedback visual de processamento
-            const parentLabel = trigger.closest('label');
-            const originalHTML = parentLabel ? parentLabel.innerHTML : '';
-            if (parentLabel) {
-                parentLabel.innerHTML = '<span class="material-symbols-outlined text-base animate-spin">sync</span> Processando';
-                parentLabel.classList.add('opacity-75', 'pointer-events-none');
-            }
-            
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const img = new Image();
-                img.onload = function() {
-                    const canvas = document.createElement('canvas');
-                    let width = img.width;
-                    let height = img.height;
-                    
-                    const maxDim = targetInputId.startsWith('h-bg') ? 1200 : 800;
-                    
-                    if (width > maxDim || height > maxDim) {
-                        if (width > height) {
-                            height = Math.round((height * maxDim) / width);
-                            width = maxDim;
-                        } else {
-                            width = Math.round((width * maxDim) / height);
-                            height = maxDim;
-                        }
-                    }
-                    
-                    canvas.width = width;
-                    canvas.height = height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, width, height);
-                    
-                    // Decisão dinâmica de formato para preservar transparência e otimização nativas
-                    let mimeType = 'image/jpeg';
-                    let quality = 0.7;
-                    
-                    if (file.type === 'image/webp') {
-                        mimeType = 'image/webp';
-                        quality = 0.8;
-                    } else if (file.type === 'image/png') {
-                        mimeType = 'image/png';
-                        quality = undefined; // PNG não possui parâmetro de qualidade na especificação
-                    }
-                    
-                    const base64Data = mimeType === 'image/png'
-                        ? canvas.toDataURL(mimeType)
-                        : canvas.toDataURL(mimeType, quality);
-                    
-                    targetInput.value = base64Data;
-                    hasPendingConfigChanges = true;
-                    targetInput.dispatchEvent(new Event('input'));
-                    
-                    // Restaura label original
-                    if (parentLabel) {
-                        parentLabel.innerHTML = originalHTML;
-                        parentLabel.classList.remove('opacity-75', 'pointer-events-none');
-                    }
-                    
-                    showToast("Imagem processada e comprimida com sucesso!");
-                };
-                img.onerror = function() {
-                    if (parentLabel) {
-                        parentLabel.innerHTML = originalHTML;
-                        parentLabel.classList.remove('opacity-75', 'pointer-events-none');
-                    }
-                    alert("Erro ao ler os dados da imagem.");
-                };
-                img.src = e.target.result;
-            };
-            reader.onerror = function() {
-                if (parentLabel) {
-                    parentLabel.innerHTML = originalHTML;
-                    parentLabel.classList.remove('opacity-75', 'pointer-events-none');
+
+            const { target, targetId, type } = trigger.dataset;
+            const label = trigger.closest('label');
+            const isHero = Boolean(target && target.startsWith('h-bg'));
+            label.classList.add('opacity-75', 'pointer-events-none');
+            showToast('Enviando a imagem...');
+            try {
+                const image = await compressImage(file, target === 'h-bg' ? 1920 : (isHero ? 1200 : 1000));
+                const response = await fetch('/api/upload-image', {
+                    method: 'POST',
+                    headers: getAdminHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({ image })
+                });
+                if (response.status === 401) {
+                    markPendingChanges();
+                    handleExpiredSession();
+                    return;
                 }
-                alert("Erro ao ler o arquivo.");
-            };
-            reader.readAsDataURL(file);
+                const data = await response.json();
+                if (!response.ok || !data.success || !data.url) throw new Error(data.error || 'Falha no envio.');
+
+                // A galeria pode ter sido redesenhada durante o envio, por isso o campo é buscado de novo.
+                const field = target
+                    ? document.getElementById(target)
+                    : Array.from(document.querySelectorAll(type === 'mobile' ? '.g-item-img-mobile' : '.g-item-img'))
+                        .find(input => input.dataset.id === targetId);
+                if (!field) return;
+                field.value = data.url;
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                markPendingChanges();
+                showToast('Imagem enviada. Clique em Salvar Alterações para publicar.');
+            } catch (error) {
+                console.error('Erro no envio da imagem:', error);
+                alert(`A imagem não foi enviada.\n\n${error.message}`);
+            } finally {
+                label.classList.remove('opacity-75', 'pointer-events-none');
+                trigger.value = '';
+            }
         }
 
         // Registrar o listener na fase de captura/bolha no documento

@@ -5,7 +5,8 @@ const { afterEach, test } = require('node:test');
 
 const adminLoginHandler = require('../api/admin-login');
 const uploadSocialImageHandler = require('../api/upload-social-image');
-const { createAdminSession, verifyAdminSession } = require('../lib/admin-auth');
+const { createAdminSession, verifyAdminSession } = require('../api/_lib/admin-auth');
+const { resetRateLimitMemory } = require('../api/_lib/rate-limit');
 
 const ORIGINAL_ENV = { ...process.env };
 const ORIGINAL_FETCH = global.fetch;
@@ -13,6 +14,7 @@ const ORIGINAL_FETCH = global.fetch;
 afterEach(() => {
     process.env = { ...ORIGINAL_ENV };
     global.fetch = ORIGINAL_FETCH;
+    resetRateLimitMemory();
 });
 
 function createResponse() {
@@ -48,7 +50,11 @@ function configureEnvironment() {
     process.env.ADMIN_PASSWORD_HASH = crypto.createHash('sha256').update('test-password').digest('hex');
     process.env.SUPABASE_URL = 'https://project.supabase.co';
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-key';
-    process.env.SUPABASE_CONFIG_ID = 'site_brothers';
+    process.env.SUPABASE_CONFIG_ID = 'site_exemplo';
+    // O endereço é fictício: nenhum teste sai para a rede (o login tenta o limite no banco).
+    global.fetch = async () => {
+        throw new Error('rede bloqueada no teste');
+    };
 }
 
 function createAuthorizedHeaders() {
@@ -134,11 +140,12 @@ test('upload social cria bucket público e retorna URL HTTPS', async () => {
 
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.success, true);
-    assert.match(res.body.url, /^https:\/\/project\.supabase\.co\/storage\/v1\/object\/public\/seo-assets\/site_brothers-[a-f0-9]{8}\/social-[a-f0-9]{16}\.jpg$/);
+    assert.match(res.body.url, /^https:\/\/project\.supabase\.co\/storage\/v1\/object\/public\/seo-assets\/site_exemplo-[a-f0-9]{8}\/social-[a-f0-9]{16}\.jpg$/);
     assert.equal(calls.length, 3);
     assert.equal(calls[1].options.method, 'POST');
     assert.equal(calls[2].options.method, 'POST');
     assert.equal(calls[2].options.headers['Content-Type'], 'image/jpeg');
+    assert.equal(calls[2].options.headers['cache-control'], 'max-age=31536000');
     assert.equal(Buffer.isBuffer(calls[2].options.body), true);
 });
 
@@ -191,7 +198,8 @@ test('upload social não trata qualquer resposta HTTP 400 como bucket ausente', 
     }, res);
 
     assert.equal(res.statusCode, 500);
-    assert.match(res.body.error, /400: InvalidRequest/);
+    // O detalhe do Storage fica no log, não na resposta.
+    assert.doesNotMatch(res.body.error, /InvalidRequest|400/);
     assert.equal(calls.length, 1);
 });
 

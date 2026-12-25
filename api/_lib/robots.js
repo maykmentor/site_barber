@@ -5,7 +5,9 @@ const DEFAULT_ROBOTS_TXT = [
     'Allow: /',
     'Disallow: /admin',
     'Disallow: /admin.html',
-    'Disallow: /api/'
+    'Disallow: /api/',
+    // Fotos antigas, ainda dentro do banco, saem por aqui e podem ser indexadas.
+    'Allow: /api/media'
 ].join('\n');
 
 function normalizeRobotsText(value) {
@@ -14,6 +16,12 @@ function normalizeRobotsText(value) {
     }
 
     return value.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+}
+
+// Corta o comentário com indexOf, como o parser do Google.
+function stripComment(line) {
+    const start = line.indexOf('#');
+    return (start === -1 ? line : line.slice(0, start)).trim();
 }
 
 function inspectRobotsText(value) {
@@ -51,7 +59,7 @@ function inspectRobotsText(value) {
 
     normalized.split('\n').forEach((originalLine, index) => {
         const lineNumber = index + 1;
-        const line = originalLine.replace(/#.*$/, '').trim();
+        const line = stripComment(originalLine);
 
         if (!line) return;
 
@@ -149,7 +157,7 @@ function isSiteBlocked(value) {
     let strongestAllow = 0;
 
     normalizeRobotsText(value).split('\n').forEach(originalLine => {
-        const line = originalLine.replace(/#.*$/, '').trim();
+        const line = stripComment(originalLine);
         if (!line) return;
         const separator = line.indexOf(':');
         if (separator === -1) return;

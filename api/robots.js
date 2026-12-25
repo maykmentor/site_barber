@@ -3,7 +3,7 @@ const {
     formatRobotsText,
     inspectRobotsText,
     resolveRobotsText
-} = require('../lib/robots');
+} = require('./_lib/robots');
 
 function sendRobots(res, method, content) {
     const formatted = formatRobotsText(content);
@@ -23,12 +23,15 @@ function sendUnavailable(res, method) {
     return res.status(503).end(method === 'HEAD' ? undefined : message);
 }
 
+// Espaço sem quebra de linha: com \s, o "^" multilinha varre o mesmo trecho a cada linha em branco.
+const SITEMAP_DIRECTIVE = /^[^\S\r\n\u2028\u2029]*Sitemap[^\S\r\n\u2028\u2029]*:/im;
+
 function appendSitemap(content, req) {
-    if (/^\s*Sitemap\s*:/im.test(content)) return content;
+    if (SITEMAP_DIRECTIVE.test(content)) return content;
     const host = req.headers?.['x-forwarded-host'] || req.headers?.host;
     if (!host) return content;
     const protocol = req.headers?.['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
-    const normalized = content.replace(/\s*$/, '');
+    const normalized = content.trimEnd();
     const separator = normalized ? '\n' : '';
     return `${normalized}${separator}Sitemap: ${protocol}://${host}/sitemap.xml`;
 }

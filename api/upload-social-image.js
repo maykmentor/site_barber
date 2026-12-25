@@ -1,7 +1,10 @@
 const crypto = require('crypto');
 const jpeg = require('jpeg-js');
-const { isAuthorizedAdminRequest } = require('../lib/admin-auth');
-const { SOCIAL_IMAGE_BUCKET, getSocialImageDirectory } = require('../lib/social-image-storage');
+const { isAuthorizedAdminRequest } = require('./_lib/admin-auth');
+const contentUpload = require('./_lib/content-upload');
+const { readBody } = require('./_lib/request');
+const { SOCIAL_IMAGE_BUCKET, getSocialImageDirectory } = require('./_lib/social-image-storage');
+const { ensurePublicBucket: ensureBucket, storageHeaders } = require('./_lib/storage');
 
 const MAX_IMAGE_BYTES = 1500 * 1024;
 const REQUIRED_WIDTH = 1200;
@@ -58,78 +61,24 @@ function decodeImageData(value) {
     return Buffer.from(match[1], 'base64');
 }
 
-function storageHeaders(serviceRoleKey, extra = {}) {
-    return {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-        ...extra
-    };
+function ensurePublicBucket(supabaseUrl, serviceRoleKey, signal) {
+    return ensureBucket(supabaseUrl, serviceRoleKey, {
+        bucket: SOCIAL_IMAGE_BUCKET,
+        maxBytes: MAX_IMAGE_BYTES,
+        mimeTypes: ['image/jpeg'],
+        label: 'de SEO',
+        signal
+    });
 }
 
-async function ensurePublicBucket(supabaseUrl, serviceRoleKey) {
-    const bucketUrl = `${supabaseUrl}/storage/v1/bucket/${SOCIAL_IMAGE_BUCKET}`;
-    const response = await fetch(bucketUrl, {
-        headers: storageHeaders(serviceRoleKey)
-    });
-
-    let errorPayload = null;
-    if (!response.ok && response.status !== 404) {
-        try {
-            errorPayload = await response.json();
-        } catch (_error) {
-            errorPayload = null;
-        }
-    }
-
-    const bucketNotFound = response.status === 404
-        || errorPayload?.code === 'NoSuchBucket'
-        || Number(errorPayload?.statusCode) === 404;
-
-    if (bucketNotFound) {
-        const createResponse = await fetch(`${supabaseUrl}/storage/v1/bucket`, {
-            method: 'POST',
-            headers: storageHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
-            body: JSON.stringify({
-                id: SOCIAL_IMAGE_BUCKET,
-                name: SOCIAL_IMAGE_BUCKET,
-                public: true,
-                file_size_limit: MAX_IMAGE_BYTES,
-                allowed_mime_types: ['image/jpeg']
-            })
-        });
-        if (!createResponse.ok && createResponse.status !== 409) {
-            throw new Error(`Não foi possível criar o bucket de SEO (${createResponse.status}).`);
-        }
-        return;
-    }
-
-    if (!response.ok) {
-        const errorCode = typeof errorPayload?.code === 'string' ? `: ${errorPayload.code}` : '';
-        throw new Error(`Não foi possível consultar o bucket de SEO (${response.status}${errorCode}).`);
-    }
-
-    const bucket = await response.json();
-    const allowedTypes = Array.isArray(bucket.allowed_mime_types) ? bucket.allowed_mime_types : [];
-    const needsUpdate = bucket.public !== true
-        || Number(bucket.file_size_limit) !== MAX_IMAGE_BYTES
-        || !allowedTypes.includes('image/jpeg');
-    if (needsUpdate) {
-        const updateResponse = await fetch(bucketUrl, {
-            method: 'PUT',
-            headers: storageHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
-            body: JSON.stringify({
-                public: true,
-                file_size_limit: MAX_IMAGE_BYTES,
-                allowed_mime_types: ['image/jpeg']
-            })
-        });
-        if (!updateResponse.ok) {
-            throw new Error(`Não foi possível tornar o bucket de SEO público (${updateResponse.status}).`);
-        }
-    }
+// /api/upload-image chega aqui com kind=content (rota do vercel.json).
+function isContentUpload(req) {
+    return req.query?.kind === 'content' || /^\/api\/upload-image\/?(?:\?|$)/.test(req.url || '');
 }
 
 module.exports = async (req, res) => {
+    if (isContentUpload(req)) return contentUpload(req, res);
+
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     res.setHeader('Cache-Control', 'no-store');
@@ -140,7 +89,7 @@ module.exports = async (req, res) => {
         return res.status(405).json({ success: false, error: 'Método não permitido.' });
     }
 
-    const { image } = req.body || {};
+    // A sessão vem antes: ler o corpo é o que falha com JSON inválido.
     if (!isAuthorizedAdminRequest(req)) {
         return res.status(401).json({ success: false, error: 'Sessão administrativa inválida ou expirada.' });
     }
@@ -152,7 +101,7 @@ module.exports = async (req, res) => {
         return res.status(500).json({ success: false, error: 'Supabase Storage não configurado no servidor.' });
     }
 
-    const imageBuffer = decodeImageData(image);
+    const imageBuffer = decodeImageData(readBody(req)?.image);
     if (!imageBuffer) {
         return res.status(400).json({ success: false, error: 'Envie uma imagem JPEG válida.' });
     }
@@ -169,7 +118,8 @@ module.exports = async (req, res) => {
     }
 
     try {
-        await ensurePublicBucket(supabaseUrl, serviceRoleKey);
+        const signal = AbortSignal.timeout(8000);
+        await ensurePublicBucket(supabaseUrl, serviceRoleKey, signal);
         const safeConfigId = getSocialImageDirectory(configId);
         const hash = crypto.createHash('sha256').update(imageBuffer).digest('hex').slice(0, 16);
         const objectPath = `${safeConfigId}/social-${hash}.jpg`;
@@ -180,7 +130,8 @@ module.exports = async (req, res) => {
                 'cache-control': 'max-age=31536000',
                 'x-upsert': 'true'
             }),
-            body: imageBuffer
+            body: imageBuffer,
+            signal
         });
 
         if (!uploadResponse.ok) {
@@ -196,8 +147,9 @@ module.exports = async (req, res) => {
             content_type: 'image/jpeg'
         });
     } catch (error) {
+        // O detalhe fica no log: a mensagem do fetch pode carregar a chave de serviço.
         console.error('Erro ao enviar imagem social:', error);
-        return res.status(500).json({ success: false, error: error.message || 'Falha ao enviar imagem social.' });
+        return res.status(500).json({ success: false, error: 'Falha ao enviar a imagem social. Tente novamente.' });
     }
 };
 

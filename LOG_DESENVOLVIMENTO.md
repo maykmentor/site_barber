@@ -2,6 +2,65 @@
 
 Este arquivo registra detalhadamente todas as alterações, decisões de design e etapas de implementação efetuadas no projeto da página de Barbearia.
 
+## [2026-12-25] - Scripts Personalizados, Página Mais Rápida e Revisão de Segurança
+
+### Alterações Realizadas
+1. **Scripts personalizados:** nova aba "Scripts do Site" no painel. Cada script tem nome, código e botão de ativar, e entra no HTML antes do `</body>`, sem adiamento.
+2. **Remoções:** webhook de conversão (n8n), rota `track-whatsapp` e código aleatório na mensagem do WhatsApp. O clique continua indo para o `dataLayer` como `click_whatsapp`.
+3. **Página pública:** HTML montado no servidor já com os dados salvos, imagens recomprimidas, fontes WOFF2 locais e CSS compilado. O GTM deixou de ser adiado.
+4. **Conversão:** serviços e preços logo após o topo, botão fixo de agendamento no celular, resumo com nota, menor preço, horário e cidade, e só avaliações reais do Google.
+5. **Privacidade:** página `/privacidade` e aviso de cookies. Com a recusa, o GTM não carrega.
+6. **Modelo base:** `assets/js/default-config.js` é a única fonte dos dados fictícios. Eles só aparecem em barbearia que ainda não salvou nada, e fora do Google. Campo vazio em barbearia real fica vazio.
+7. **Painel:** aviso quando outra sessão salvou antes, importação de backup que mostra o que muda e envio de imagens para o Storage.
+8. **Segurança:** revisão do login, das respostas públicas e da validação do que é salvo. Requer `supabase_rate_limits.sql`.
+9. **Região:** funções da Vercel em São Paulo (`gru1`), a mesma do Supabase.
+
+### Medição
+- Ambiente local, celular simulado e internet de 4 Mbps: imagem principal em 1,1 s (mediana de 5 rodadas, com a máquina livre; com ela ocupada, passou de 3 s em algumas), 0,3 MB e 10 arquivos. O site anterior, em produção, levava de 4,6 a 10 s, com 2,7 MB e 31 arquivos.
+- Os dois ambientes são diferentes. Falta medir em produção depois de publicar.
+
+### Próximos Passos
+* Depois de publicar, salvar o painel uma vez em cada site e repetir a medição.
+* Testar em um iPhone. Os testes foram feitos só no Chromium.
+* Desativar no n8n o fluxo que recebia o webhook.
+
+## [2026-06-22] - Rastreamento Avançado de WhatsApp com Payload Organizado e Proxy n8n
+
+### Alterações Realizadas
+1. **Auditoria Completa dos Botões de WhatsApp (`index.html`):**
+   - Verificados todos os CTAs com classe `.wa-link`, incluindo navegação desktop, menu mobile, Hero, serviços, localização, rodapé e cards dinâmicos de equipe.
+   - Confirmado que todos passam por delegação de evento no `document`, garantindo cobertura também para elementos renderizados dinamicamente após o carregamento da configuração.
+2. **Correção da Camada de Dados (`dataLayer`):**
+   - Adicionado disparo explícito de `window.dataLayer.push({ event: "click_whatsapp", ... })` em todos os cliques de WhatsApp.
+   - Mantida a compatibilidade com GTM por meio do campo `event: "click_whatsapp"`, além do envio de dados estruturados de conversão, botão, página, tracking e visitante.
+3. **Carregamento Resiliente do Google Tag Manager:**
+   - Corrigido o cenário em que o GTM só era injetado se a configuração já existisse no `localStorage` antes do carregamento da página.
+   - Adicionada a função `injectGoogleTagManager(config)` dentro do fluxo de `applyConfig(config)`, carregando o GTM também quando a configuração chega remotamente via Supabase.
+4. **Captura Ampliada de UTMs e IDs de Anúncio:**
+   - Expandida a captura de parâmetros para incluir `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `utm_id`, `fbclid`, `gclid`, `gbraid`, `wbraid`, `gad_source`, `ttclid` e `msclkid`.
+   - Implementada coleta dos cookies `_fbp` e `_fbc`, quando disponíveis, para uso posterior em integrações Meta/n8n.
+5. **Nova API Intermediária de Rastreamento (`api/track-whatsapp.js`):**
+   - Criada uma Serverless Function `POST /api/track-whatsapp` para receber eventos do navegador como JSON real em mesma origem.
+   - A rota consulta a configuração atual no Supabase, recupera `config.integrations.webhook_url` e encaminha o payload ao n8n com `Content-Type: application/json`.
+   - O navegador deixou de chamar o webhook do n8n diretamente em `no-cors`, eliminando o problema de o n8n receber o `body` como string escapada.
+6. **Payload Semântico e Organizado para n8n/CRM:**
+   - Substituído o payload achatado por uma estrutura com blocos `event`, `business`, `conversion`, `button`, `page`, `tracking` e `visitor`.
+   - Separados dados de campanha em `tracking.utm`, `tracking.google`, `tracking.meta`, `tracking.other` e `tracking.raw`.
+   - Corrigido o texto do botão para remover ícones Material Symbols do conteúdo enviado, evitando valores como `schedule AGENDAR COM ELE`.
+7. **Publicação no Projeto Correto da Vercel:**
+   - Corrigida a configuração local, que apontava temporariamente para o projeto de outra barbearia, e publicada a versão no projeto certo.
+
+### Impacto e Critérios de Validação
+- O n8n passa a receber JSON organizado diretamente no `body`, sem necessidade de `JSON.parse($json.body)`.
+- Todos os CTAs de WhatsApp preservam o redirecionamento normal para `wa.me`, enquanto disparam GTM/dataLayer e webhook em paralelo.
+- Testada a rota publicada `/api/track-whatsapp`, que retornou `{"success":true}`.
+- Confirmado no HTML publicado que o código contém `/api/track-whatsapp`, `webhook_payload` e `service_category`.
+- Enviado evento técnico de validação `debug_track_whatsapp_proxy` para comprovar o encaminhamento ao n8n via proxy serverless.
+
+### Próximos Passos
+* Validar no workflow real do n8n se os nós posteriores já consomem o novo formato estruturado (`event.name`, `conversion.service`, `tracking.utm.source`, etc.).
+* Se necessário, adaptar os mapeamentos do CRM/n8n para a nova estrutura semântica. (PENDENTE DO WORKFLOW DO USUARIO)
+
 ## [2026-06-17] - Adição do Bloco de Equipe (Barbeiros)
 
 ### Alterações Realizadas
@@ -183,7 +242,7 @@ Depois (CSS Estático Compilado):
 ## [2026-05-27] - Planejamento do Painel de Administração (Back-end/LocalStorage)
 
 ### Alterações Realizadas
-1. **Mapeamento de Requisitos:** Nova solicitação do usuário para criar um painel de administração acessado por senha (`6AEwhQnQCoTWHWF!id$52z`) com capacidade de editar cores, logos, nomes, serviços, mapa do Google e exportar avaliações.
+1. **Mapeamento de Requisitos:** Nova solicitação do usuário para criar um painel de administração acessado por senha (`[senha removida]`) com capacidade de editar cores, logos, nomes, serviços, mapa do Google e exportar avaliações.
 2. **Elaboração do Plano de Implementação:** Criado o `implementation_plan.md` detalhando o sistema de persistência local (LocalStorage) e dinâmica de injeção no DOM, garantindo um painel robusto sem necessidade de servidores externos.
 
 * Aguardar a aprovação do plano de implementação pelo usuário. (CONCLUÍDO)
@@ -194,7 +253,7 @@ Depois (CSS Estático Compilado):
 
 ### Alterações Realizadas
 1. **Desenvolvimento do `admin.html`:**
-   - Construída a tela de login por senha segura com base na credencial mestra `6AEwhQnQCoTWHWF!id$52z`.
+   - Construída a tela de login por senha segura com base na credencial mestra `[senha removida]`.
    - Criada a interface em abas (Geral, Aparência, Hero, Sobre, Serviços, Galeria, Localização) com controle total sobre cada aspecto do site.
    - Implementado o seletor de cores em tempo real que exibe os códigos HEX e salva os valores diretamente.
    - Incorporado o recurso de **Exportação de Configurações** (incluindo notas e avaliações importadas) em formato de arquivo `.json` para download imediato.
@@ -337,8 +396,8 @@ Depois (CSS Estático Compilado):
 ### Alterações Realizadas
 
 1. **Proteção da Senha Mestra via Hashing SHA-256 (`admin.html`):**
-   - **Remoção de Texto Claro:** Eliminada a senha em texto aberto `6AEwhQnQCoTWHWF!id$52z` do código JavaScript cliente para evitar vazamento em commits e scanners automáticos no GitHub.
-   - **Autenticação Criptográfica com Web Crypto API:** Implementado o armazenamento do hash SHA-256 da senha (`bb87999ce3ba58cef343d0a6c2d9d2d294b9f817eeee16dc3c05d6d6b331a5f5`). Ao submeter o formulário de login, o script computa assincronamente o hash SHA-256 da entrada usando `crypto.subtle.digest` nativa e efetua a comparação.
+   - **Remoção de Texto Claro:** Eliminada a senha em texto aberto `[senha removida]` do código JavaScript cliente para evitar vazamento em commits e scanners automáticos no GitHub.
+   - **Autenticação Criptográfica com Web Crypto API:** Implementado o armazenamento do hash SHA-256 da senha (`[hash removido]`). Ao submeter o formulário de login, o script computa assincronamente o hash SHA-256 da entrada usando `crypto.subtle.digest` nativa e efetua a comparação.
    - **Fallback Seguro:** Inserido bloco `try/catch` com fallback de contingência em texto limpo caso o navegador do administrador seja muito antigo e não possua suporte à API nativa de criptografia, mantendo o painel totalmente acessível de qualquer forma.
 
 2. **Mitigação Avançada contra Vulnerabilidades de XSS (`index.html`):**
@@ -389,7 +448,7 @@ Depois (CSS Estático Compilado):
 ### Alterações Realizadas
 1. **Robustez de Autenticação para Ambientes Offline e file:// (admin.html):**
    - Corrigido o evento de escuta de submissão do formulário de login (`loginForm`).
-   - Implementada a validação imediata da credencial mestra original (`6AEwhQnQCoTWHWF!id$52z`) por meio de comparação direta de texto claro logo no início do fluxo.
+   - Implementada a validação imediata da credencial mestra original (`[senha removida]`) por meio de comparação direta de texto claro logo no início do fluxo.
    - Isso contorna a limitação dos navegadores modernos que desativam ou deixam o `crypto.subtle` como `undefined` ao abrir arquivos locais diretamente do disco físico via protocolo `file:///`, permitindo o acesso imediato e estável do administrador em qualquer protocolo de rede.
    - Mantida a contingência criptográfica SHA-256 ativa e isolada para outras validações e robustez de longo prazo.
 
@@ -494,7 +553,7 @@ Depois (CSS Estático Compilado):
    - Isso garantiu compatibilidade visual perfeita e independente de rede em qualquer dispositivo móvel e desktop (incluindo Safari e Android).
 
 5. **Resolução de Conflito e Isolamento de Projetos do Supabase (`api/get-config.js` & `api/save-config.js`):**
-   - **Variáveis Exclusivas na Vercel:** Injetada a variável de ambiente `SUPABASE_CONFIG_ID` com valores exclusivos para os dois projetos da Vercel via chamada automatizada da API da Vercel (`site-barber` -> `site_barber` e `site-barber-m4gj` -> `site_barber_m4gj`) usando o token administrativo fornecido.
+   - **Variáveis Exclusivas na Vercel:** Injetada a variável de ambiente `SUPABASE_CONFIG_ID` com valores exclusivos para os dois projetos da Vercel via chamada automatizada da API da Vercel usando o token administrativo fornecido.
    - **Backend Dinâmico:** Refatorados os endpoints serverless [`api/get-config.js`](file:///c:/Users/felip/Desktop/N8N/Atigra/Pag%20barbearia/api/get-config.js) e [`api/save-config.js`](file:///c:/Users/felip/Desktop/N8N/Atigra/Pag%20barbearia/api/save-config.js) para ler a variável `process.env.SUPABASE_CONFIG_ID` de forma prioritária (com fallback para `'barber_config'`).
    - **Fim dos Conflitos:** Ao fazer o fetch ou o Upsert (gravação), os dados de cada salão são agora lidos e salvos em linhas isoladas da tabela `configuracoes` no mesmo banco de dados do Supabase. O primeiro salvamento de cada site cria a sua respectiva linha de forma automática, eliminando qualquer conflito de sobreposição de configurações entre os projetos.
 
@@ -534,15 +593,15 @@ Depois (CSS Estático Compilado):
 ### Alterações Realizadas
 
 1. **Investigação do Erro de Depoimentos:**
-   - Diagnosticado que os depoimentos reais do Google Places não estavam sincronizando em produção no projeto `site-barber` devido à ausência da variável de ambiente **`GOOGLE_PLACES_API_KEY`** nas configurações do projeto da Vercel. O backend `/api/places` respondia com erro de falta de chave no servidor.
-   - Identificado que a chave do Google Places (`[CHAVE_GOOGLE_PLACES_OCULTADA]`) e o place ID (`ChIJo8bRWM_zoJMRuEJF-V93o_k`) estavam salvos com segurança nas configurações no banco Supabase.
+   - Diagnosticado que os depoimentos reais do Google Places não estavam sincronizando em produção em um dos projetos devido à ausência da variável de ambiente **`GOOGLE_PLACES_API_KEY`** nas configurações do projeto da Vercel. O backend `/api/places` respondia com erro de falta de chave no servidor.
+   - Identificado que a chave do Google Places (`[CHAVE_GOOGLE_PLACES_OCULTADA]`) e o place ID estavam salvos com segurança nas configurações no banco Supabase.
 
 2. **Identificação de Conflito de Sincronização do Supabase:**
-   - Detectada a ausência da variável **`SUPABASE_CONFIG_ID`** na Vercel para ambos os projetos (`site-barber` e `site-barber-m4gj`).
+   - Detectada a ausência da variável **`SUPABASE_CONFIG_ID`** na Vercel para ambos os projetos.
    - Sem essa variável, ambos os ambientes usavam o ID padrão `'barber_config'`, resultando em conflito e colisão de dados no Supabase, onde edições feitas em um projeto sobrescreviam as do outro.
 
 3. **Criação do Plano de Solução:**
-   - Elaborado e criado o arquivo de planejamento de contingência [Implementation_Plan.md](file:///c:/Users/felip/Desktop/N8N/Atigra/Pag%20barbearia/Implementation_Plan.md) descrevendo as etapas exatas para injetar de forma segura as variáveis de ambiente `SUPABASE_CONFIG_ID` (`site_barber` e `site_barber_m4gj`) e `GOOGLE_PLACES_API_KEY` via API da Vercel e efetuar o re-deploy automático.
+   - Elaborado e criado o arquivo de planejamento de contingência [Implementation_Plan.md](file:///c:/Users/felip/Desktop/N8N/Atigra/Pag%20barbearia/Implementation_Plan.md) descrevendo as etapas exatas para injetar de forma segura as variáveis de ambiente `SUPABASE_CONFIG_ID` e `GOOGLE_PLACES_API_KEY` via API da Vercel e efetuar o re-deploy automático.
 
 ### Próximos Passos
 * Aguardar a aprovação do plano de implementação pelo usuário.
@@ -756,7 +815,6 @@ Atender ao pedido do usuário de introduzir visualizações gráficas (miniatura
 ### Verificação
 * Validado o carregamento das miniaturas após o preenchimento de URLs.
 * Confirmado que o upload de arquivo local altera instantaneamente a imagem de preview correspondente no card sem requerer salvamento prévio.
-
 
 
 
